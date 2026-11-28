@@ -272,7 +272,6 @@
 
     <!-- Detalle y reserva (RF04) -->
     <string name="detail_title">Detalle del viaje</string>
-    <string name="seat_requested_title">Solicitud enviada</string>
     <string name="my_trip_title">Mi viaje</string>
     <string name="driver_panel_title">Panel del conductor</string>
 
@@ -320,18 +319,30 @@
     <string name="detail_request_seat">Solicitar asiento</string>
     <string name="detail_cancel_reservation">Cancelar reserva</string>
     <string name="detail_open_driver_panel">Ver solicitudes</string>
-    <string name="detail_seats_free">%1$d de %2$d lugares libres</string>
-    <string name="detail_departure">Salida</string>
-    <string name="detail_departure_value">%1$s a las %2$s</string>
-    <string name="detail_meeting_point">Punto de encuentro</string>
-    <string name="detail_destination">Destino</string>
-    <string name="detail_contribution">Aporte por asiento</string>
-    <string name="detail_driver">Conductor</string>
-    <string name="detail_vehicle">Vehículo</string>
-    <string name="detail_vehicle_value">%1$s %2$s</string>
-    <string name="detail_plate">Patente</string>
+    <string name="detail_meeting_point_value">Encuentro: %1$s</string>
+    <string name="detail_duration">~%1$d min</string>
+    <string name="detail_driver_role">Conductor</string>
+    <string name="detail_verified">Verificado @uade.edu.ar</string>
+    <string name="detail_phone_value">Teléfono: %1$s</string>
+    <string name="detail_plate_hint">Patente visible al confirmar</string>
+    <string name="detail_plate_country">ARGENTINA</string>
+    <string name="detail_plate_hidden">•• ••• ••</string>
+    <string name="detail_plate_hidden_description">Patente oculta hasta que te acepten</string>
+    <string name="detail_seats_label">Plazas libres</string>
+    <string name="detail_seats_of">de %1$d</string>
+    <string name="detail_contribution_label">Aporte sugerido</string>
+    <string name="detail_contribution_each">c/u</string>
+    <string name="detail_contribution_note">El aporte se coordina con quien maneja: efectivo o transferencia.</string>
+    <string name="detail_request_pending">Pendiente de envío</string>
+    <string name="detail_request_confirm_title">¿Solicitar un asiento?</string>
+    <string name="detail_request_confirm_message">%1$s recibirá tu solicitud y podrá aceptarla o rechazarla. Aporte sugerido: %2$s, a coordinar con quien maneja.</string>
+    <string name="detail_request_confirm">Solicitar</string>
+    <string name="detail_request_cancel">Cancelar</string>
+    <string name="detail_request_saved_offline">Solicitud guardada. Se enviará cuando vuelva la conexión.</string>
+    <string name="detail_no_seats_title">Este viaje ya no tiene lugares</string>
+    <string name="detail_no_seats_message">Otro estudiante ocupó la última plaza antes de que llegara tu solicitud. Actualizamos el listado.</string>
+    <string name="detail_no_seats_action">Ver otros viajes</string>
     <string name="detail_phone">Teléfono</string>
-    <string name="detail_contact_hidden">La patente y el teléfono del conductor se muestran cuando acepta tu solicitud.</string>
     <string name="detail_my_reservation">Tu solicitud</string>
     <string name="detail_not_found">No encontramos este viaje. Puede que ya no esté publicado.</string>
     <string name="detail_cancel_confirm_title">¿Cancelar la reserva?</string>
@@ -357,10 +368,6 @@
     <string name="rejection_respond_no_seats">No quedaban plazas: la solicitud sigue pendiente.</string>
     <string name="rejection_other">No se pudo enviar el cambio. Te mostramos el estado actual.</string>
     <string name="rejection_dismiss">Entendido</string>
-    <string name="seat_requested_message">Le avisamos al conductor. Te vamos a mostrar su respuesta en Mi viaje.</string>
-    <string name="seat_requested_offline">Estás sin conexión: la solicitud se envía apenas vuelva.</string>
-    <string name="seat_requested_my_trip">Ver mi viaje</string>
-    <string name="seat_requested_home">Volver al inicio</string>
 
     <!-- Inicio del pasajero (RF04) -->
     <string name="passenger_home_next_trip">Tu próximo viaje</string>

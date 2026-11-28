@@ -4,8 +4,8 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.example.uniride.R
-import com.example.uniride.presentation.detail.SeatRequestedRoute
 import com.example.uniride.presentation.detail.TripDetailRoute
+import com.example.uniride.presentation.navigation.navigateToHome
 import kotlinx.serialization.Serializable
 
 /** B6 Mi viaje: trip of the passenger, readable offline (RF04). Opened by the push of an answer. */
@@ -22,11 +22,7 @@ fun NavGraphBuilder.reservationsGraph(navController: NavController) {
         TripDetailRoute(
             titleRes = R.string.my_trip_title,
             onBack = { navController.popBackStack() },
-            onSeatRequested = { tripId ->
-                navController.navigate(SeatRequestedRoute(tripId)) {
-                    popUpTo<MyTripRoute> { inclusive = true }
-                }
-            },
+            onGoHome = { navController.navigateToHome() },
             onOpenDriverPanel = { tripId -> navController.navigate(DriverPanelRoute(tripId)) },
         )
     }

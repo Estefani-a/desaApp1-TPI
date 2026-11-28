@@ -1,6 +1,7 @@
 package com.example.uniride.presentation.detail
 
 import androidx.annotation.StringRes
+import com.example.uniride.domain.model.CampusCode
 import com.example.uniride.domain.usecase.reservation.TripDetail
 import com.example.uniride.presentation.common.ContentState
 
@@ -12,11 +13,22 @@ data class TripDetailUiState(
     val isSubmitting: Boolean = false,
     /** "¿Cancelar la reserva?" is open. */
     val isConfirmingCancel: Boolean = false,
+    /** B3a "¿Solicitar un asiento?" is open. */
+    val isConfirmingRequest: Boolean = false,
+    /** B3c "Este viaje ya no tiene lugares" is open: the server (or the phone) found no seats. */
+    val isNoSeatsConflict: Boolean = false,
+    /** Name of each campus, for "Sede Monserrat" in the route; empty until they are loaded. */
+    val campusNames: Map<CampusCode, String> = emptyMap(),
 )
 
 sealed interface TripDetailAction {
     data object Refresh : TripDetailAction
+    /** Tap on "Solicitar asiento": opens B3a. */
     data object RequestSeat : TripDetailAction
+    data object ConfirmRequest : TripDetailAction
+    data object DismissRequest : TripDetailAction
+    /** "Ver otros viajes" of B3c: closes the notice and goes to the Home. */
+    data object ViewOtherTrips : TripDetailAction
     data object AskCancel : TripDetailAction
     data object ConfirmCancel : TripDetailAction
     data object DismissCancel : TripDetailAction
@@ -25,7 +37,8 @@ sealed interface TripDetailAction {
 }
 
 sealed interface TripDetailEffect {
-    data class NavigateToSeatRequested(val tripId: String) : TripDetailEffect
+    /** The request was saved and sent: the Home shows it (B4). */
+    data object NavigateToHome : TripDetailEffect
     data class NavigateToDriverPanel(val tripId: String) : TripDetailEffect
     data class ShowMessage(@param:StringRes val messageRes: Int) : TripDetailEffect
 }

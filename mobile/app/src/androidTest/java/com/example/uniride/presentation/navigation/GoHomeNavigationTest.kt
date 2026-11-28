@@ -11,7 +11,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import com.example.uniride.presentation.detail.SeatRequestedRoute
 import com.example.uniride.presentation.detail.TripDetailRoute
 import com.example.uniride.presentation.home.HomeRoute
 import com.example.uniride.presentation.mytrips.MyTripsRoute
@@ -22,7 +21,7 @@ import org.junit.runner.RunWith
 import kotlin.reflect.KClass
 
 /**
- * "Volver al inicio" of B5 Solicitud enviada. The graph has the real routes with empty screens:
+ * Going back to the Home once the seat request of B3 is saved (B3a → B4). The graph has the real routes with empty screens:
  * the real ones have Hilt ViewModels and this test has no Hilt.
  */
 @RunWith(AndroidJUnit4::class)
@@ -44,7 +43,6 @@ class GoHomeNavigationTest {
                     composable<HomeRoute> {}
                     composable<MyTripsRoute> {}
                     composable<TripDetailRoute> {}
-                    composable<SeatRequestedRoute> {}
                 }
             }
         }
@@ -52,16 +50,15 @@ class GoHomeNavigationTest {
 
     private fun backStack(): List<KClass<*>> =
         navController.currentBackStack.value.mapNotNull { entry ->
-            listOf(HomeRoute::class, MyTripsRoute::class, TripDetailRoute::class, SeatRequestedRoute::class)
+            listOf(HomeRoute::class, MyTripsRoute::class, TripDetailRoute::class)
                 .firstOrNull { entry.destination.hasRoute(it) }
         }
 
     @Test
-    fun volverAlInicioDesdeSolicitudEnviadaDejaSoloElInicio() {
+    fun solicitarUnAsientoVuelveAlInicioYDejaSoloElInicio() {
         start()
         rule.runOnIdle {
             navController.navigate(TripDetailRoute(TRIP_ID))
-            navController.navigate(SeatRequestedRoute(TRIP_ID)) { popUpTo<TripDetailRoute> { inclusive = true } }
         }
 
         rule.runOnIdle { navController.navigateToHome() }
@@ -77,7 +74,6 @@ class GoHomeNavigationTest {
         rule.runOnIdle { navController.navigateToTab(TopLevelDestination.HOME) }
         rule.runOnIdle {
             navController.navigate(TripDetailRoute(TRIP_ID))
-            navController.navigate(SeatRequestedRoute(TRIP_ID)) { popUpTo<TripDetailRoute> { inclusive = true } }
         }
 
         rule.runOnIdle { navController.navigateToHome() }
