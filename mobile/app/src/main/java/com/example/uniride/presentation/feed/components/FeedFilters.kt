@@ -38,9 +38,9 @@ import java.time.LocalDate
 
 /**
  * Filters of B1 (RF03) as in the guide: the direction as a two-option pill ("Vuelta a casa" /
- * "Ida a la sede"; touching the selected one again shows both) and a row of chips for campus,
- * date and shift, each with a menu that starts with "any". Every change goes out at once
- * ([onChange]): the list reacts without a "Buscar" button.
+ * "Ida a la sede", always one chosen) and a row with the sliders button (opens B2, [onOpenSheet])
+ * and chips for campus, shift and date, each with a menu that starts with "any". Every change
+ * goes out at once ([onChange]): the list reacts without a "Buscar" button.
  */
 @Composable
 fun FeedFilters(
@@ -48,29 +48,29 @@ fun FeedFilters(
     campuses: List<Campus>,
     dateOptions: List<LocalDate>,
     onChange: (TripFilters) -> Unit,
+    onOpenSheet: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
         DirectionToggle(
-            selected = filters.direction,
+            selected = filters.direction ?: Direction.VUELTA,
             onSelect = { onChange(filters.copy(direction = it)) },
             modifier = Modifier.padding(horizontal = Dimens.ScreenPadding),
         )
-        FilterChipsRow(filters, campuses, dateOptions, onChange)
+        FilterChipsRow(filters, campuses, dateOptions, onChange, onOpenSheet)
     }
 }
 
 @Composable
 private fun DirectionToggle(
-    selected: Direction?,
-    onSelect: (Direction?) -> Unit,
+    selected: Direction,
+    onSelect: (Direction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     SegmentedControl(
         options = listOf(Direction.VUELTA, Direction.IDA),
         selected = selected,
-        // Touching the selected one again shows both directions
-        onSelect = { direction -> onSelect(if (direction == selected) null else direction) },
+        onSelect = onSelect,
         optionLabel = { direction ->
             stringResource(if (direction == Direction.VUELTA) R.string.feed_direction_vuelta else R.string.feed_direction_ida)
         },
@@ -85,6 +85,7 @@ private fun FilterChipsRow(
     campuses: List<Campus>,
     dateOptions: List<LocalDate>,
     onChange: (TripFilters) -> Unit,
+    onOpenSheet: () -> Unit,
 ) {
     val campusNames = campuses.associate { it.code to it.name }
     Row(
@@ -95,8 +96,7 @@ private fun FilterChipsRow(
         horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // B2 (the sheet with every filter) is not built yet: the chips already filter
-        FiltersButton(contentDescription = null)
+        FiltersButton(contentDescription = stringResource(R.string.feed_filters_open), onClick = onOpenSheet)
         DropdownChip(
             label = filters.campus?.let { campusNames[it] ?: it.value }
                 ?: stringResource(R.string.feed_filter_campus),
@@ -107,14 +107,6 @@ private fun FilterChipsRow(
             onSelected = { onChange(filters.copy(campus = it)) },
         )
         DropdownChip(
-            label = filters.date?.let { dateLabel(it) } ?: stringResource(R.string.feed_filter_date),
-            selected = filters.date != null,
-            anyLabel = stringResource(R.string.feed_filter_any_date),
-            options = dateOptions,
-            optionLabel = { dateLabel(it) },
-            onSelected = { onChange(filters.copy(date = it)) },
-        )
-        DropdownChip(
             label = filters.shift?.let {
                 stringResource(R.string.feed_filter_shift_selected, stringResource(it.labelRes).lowercase(SpanishArgentina))
             } ?: stringResource(R.string.feed_filter_shift),
@@ -123,6 +115,14 @@ private fun FilterChipsRow(
             options = Shift.entries,
             optionLabel = { stringResource(it.labelRes) },
             onSelected = { onChange(filters.copy(shift = it)) },
+        )
+        DropdownChip(
+            label = filters.date?.let { dateLabel(it) } ?: stringResource(R.string.feed_filter_date),
+            selected = filters.date != null,
+            anyLabel = stringResource(R.string.feed_filter_any_date),
+            options = dateOptions,
+            optionLabel = { dateLabel(it) },
+            onSelected = { onChange(filters.copy(date = it)) },
         )
     }
 }
@@ -176,6 +176,7 @@ private fun FeedFiltersPreview() {
             campuses = listOf(Campus(CampusCode("MONSERRAT"), "Sede Monserrat", emptyList())),
             dateOptions = listOf(LocalDate.now()),
             onChange = {},
+            onOpenSheet = {},
         )
     }
 }

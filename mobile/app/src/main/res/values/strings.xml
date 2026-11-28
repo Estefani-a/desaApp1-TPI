@@ -230,10 +230,45 @@
         <item quantity="other">%d viajes disponibles</item>
     </plurals>
     <string name="feed_empty_filtered_title">No hay viajes con estos filtros</string>
-    <string name="feed_empty_filtered_message">Probá con otra sede, fecha o turno.</string>
+    <string name="feed_empty_filtered_message">Probá con otro turno o otra fecha. Los viajes nuevos aparecen acá apenas se publican.</string>
     <string name="feed_empty_title">Todavía no hay viajes publicados</string>
     <string name="feed_empty_message">Cuando alguien publique un viaje lo vas a ver acá. Deslizá hacia abajo para actualizar.</string>
-    <string name="feed_first_start_offline">Necesitás conexión la primera vez para ver los viajes. Cuando tengas internet, tocá Reintentar.</string>
+    <string name="feed_first_start_offline">Verificá tu red y reintentá.</string>
+    <string name="feed_error_title">No se pudo conectar para obtener los viajes</string>
+    <string name="feed_error_retry">Volver a intentar</string>
+    <string name="feed_loading">Buscando viajes…</string>
+    <plurals name="feed_trips_saved">
+        <item quantity="one">%d viaje guardado</item>
+        <item quantity="other">%d viajes guardados</item>
+    </plurals>
+    <string name="feed_date_header">%1$s · %2$s</string>
+    <string name="feed_filters_open">Abrir filtros</string>
+    <string name="feed_other_trips_empty">Por ahora no hay otros viajes disponibles. Cuando se publiquen, los vas a ver acá.</string>
+    <string name="feed_other_trips">Otros viajes compatibles</string>
+    <string name="greeting_morning">Buen día</string>
+    <string name="greeting_afternoon">Buenas tardes</string>
+    <string name="greeting_night">Buenas noches</string>
+    <string name="greeting_morning_name">Buen día, %1$s</string>
+    <string name="greeting_afternoon_name">Buenas tardes, %1$s</string>
+    <string name="greeting_night_name">Buenas noches, %1$s</string>
+
+    <!-- B2 Filtros -->
+    <string name="filters_sheet_title">Filtrar viajes</string>
+    <string name="filters_sheet_clear">Limpiar</string>
+    <string name="filters_sheet_campus">Sede</string>
+    <string name="filters_sheet_shift">Turno</string>
+    <string name="filters_sheet_date">Fecha</string>
+    <plurals name="filters_sheet_show">
+        <item quantity="one">Ver %d viaje</item>
+        <item quantity="other">Ver %d viajes</item>
+    </plurals>
+
+    <!-- Progreso del viaje (B4, B5, B6) -->
+    <string name="progress_requested">Solicitado</string>
+    <string name="progress_confirmed">Confirmado</string>
+    <string name="progress_in_trip">En viaje</string>
+    <string name="progress_finished">Finalizado</string>
+    <string name="progress_description">Etapa %1$d de %2$d: %3$s</string>
 
     <!-- Detalle y reserva (RF04) -->
     <string name="detail_title">Detalle del viaje</string>
@@ -331,6 +366,36 @@
     <string name="passenger_home_next_trip">Tu próximo viaje</string>
     <string name="passenger_home_cancelled_title">Tu viaje fue cancelado</string>
     <string name="passenger_home_cancelled_message">El conductor canceló este viaje. Buscá otro para ir a tu sede.</string>
+    <string name="passenger_home_today_trip">Tu viaje de hoy</string>
+    <string name="passenger_home_chip_pending">Pendiente</string>
+    <string name="passenger_home_chip_confirmed">Confirmado</string>
+    <string name="passenger_home_chip_rejected">Rechazada</string>
+    <string name="passenger_home_chip_cancelled">Cancelado</string>
+    <string name="passenger_home_sent_at">Enviada %1$s</string>
+    <string name="passenger_home_waiting_for">Esperando confirmación de %1$s</string>
+    <string name="passenger_home_available_offline">Disponible sin conexión</string>
+    <string name="passenger_home_you_have_a_seat">¡Tenés lugar! Salís a las %1$s</string>
+    <string name="passenger_home_you_have_a_seat_on">¡Tenés lugar! Salís el %1$s a las %2$s</string>
+    <string name="passenger_home_rejected_title">Tu solicitud no fue aceptada</string>
+    <string name="passenger_home_rejected_message">El viaje de las %1$s no tiene lugar para vos. Te mostramos otros viajes compatibles.</string>
+    <string name="passenger_home_cancelled_card_title">El conductor canceló el viaje</string>
+    <string name="passenger_home_trip_summary">%1$s → %2$s</string>
+    <string name="passenger_home_trip_meta">%1$s · %2$s por asiento</string>
+    <string name="passenger_home_cancel">Cancelar</string>
+    <string name="passenger_home_view_trip">Ver viaje</string>
+    <string name="passenger_home_view_my_trip">Ver mi viaje</string>
+    <string name="passenger_home_find_other">Buscar otros viajes</string>
+    <string name="passenger_home_driver_role">Conductor</string>
+    <string name="passenger_home_plate">Patente %1$s</string>
+    <string name="passenger_home_vehicle">%1$s · %2$s</string>
+    <string name="passenger_home_call">Llamar a %1$s</string>
+    <string name="passenger_home_whatsapp">Escribirle a %1$s por WhatsApp</string>
+    <string name="passenger_home_cancel_title">¿Cancelar tu solicitud?</string>
+    <string name="passenger_home_cancel_message">%1$s dejará de verla y vas a poder solicitar otro viaje.</string>
+    <string name="passenger_home_cancel_back">Volver</string>
+    <string name="passenger_home_cancel_confirm">Cancelar solicitud</string>
+    <string name="passenger_home_cancel_done">Cancelaste tu solicitud</string>
+    <string name="passenger_home_no_app">No hay una app para abrir esto en tu teléfono.</string>
 
     <!-- Panel del conductor C4 (RF04) -->
     <string name="driver_panel_requests_title">Solicitudes</string>

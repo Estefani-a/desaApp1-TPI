@@ -31,13 +31,17 @@ data class MyTrip(
      * start is where the passenger finds out.
      */
     val isCancelledByDriver: Boolean get() = trip.status == TripStatus.CANCELADO
+
+    /** The driver did not accept the request (B7), on a trip that is not cancelled. */
+    val isRejectedByDriver: Boolean
+        get() = reservation.status == ReservationStatus.RECHAZADA && !isCancelledByDriver
 }
 
 /**
  * The passenger's next trip (RF04, B6): among the trips where they hold a pending or accepted
  * reservation and that are not finished or cancelled, the one that leaves first. If there is
- * none, a trip the driver cancelled that has not left yet, so the passenger sees why it is
- * gone. It reads only the phone, so a confirmed trip is readable offline (preentrega 12.1).
+ * none, a trip the driver cancelled or whose request the driver rejected (B7) that has not left
+ * yet, so the passenger sees why there is no seat. It reads only the phone, so a confirmed trip is readable offline (preentrega 12.1).
  * `null` if there is none.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -49,7 +53,7 @@ class ObserveMyActiveTripUseCase @Inject constructor(
     operator fun invoke(): Flow<MyTrip?> =
         reservationRepository.observeMyReservations().flatMapLatest { reservations ->
             // A cancelled trip cancels its reservations too, so the cancelled ones can show it
-            val candidates = reservations.filter { it.isActive || it.status == ReservationStatus.CANCELADA }
+            val candidates = reservations.filter { it.isActive || it.status in ENDED }
             if (candidates.isEmpty()) {
                 flowOf(null)
             } else {
@@ -74,11 +78,15 @@ class ObserveMyActiveTripUseCase @Inject constructor(
         if (upcoming.isNotEmpty()) return upcoming.minWith(byDeparture)
         val now = LocalDateTime.now(clock)
         return pairs
-            .filter { (trip, _) -> trip.status == TripStatus.CANCELADO && !trip.schedule.hasDepartedAt(now) }
+            .filter { (trip, reservation) ->
+                val explained = trip.status == TripStatus.CANCELADO || reservation.status == ReservationStatus.RECHAZADA
+                explained && trip.status != TripStatus.FINALIZADO && !trip.schedule.hasDepartedAt(now)
+            }
             .minWithOrNull(byDeparture)
     }
 
     private companion object {
         val CLOSED = setOf(TripStatus.FINALIZADO, TripStatus.CANCELADO)
+        val ENDED = setOf(ReservationStatus.CANCELADA, ReservationStatus.RECHAZADA)
     }
 }

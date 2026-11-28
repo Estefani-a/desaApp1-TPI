@@ -31,4 +31,9 @@ class FormattersTest {
         val label = formatDayMonth(LocalDate.of(2026, 11, 20))
         assertEquals("vie 20 nov", label)
     }
+
+    @Test
+    fun `la fecha del encabezado del inicio es dia, numero y mes en cifras`() {
+        assertEquals("mar 29/09", formatShortDate(LocalDate.of(2026, 9, 29)))
+    }
 }

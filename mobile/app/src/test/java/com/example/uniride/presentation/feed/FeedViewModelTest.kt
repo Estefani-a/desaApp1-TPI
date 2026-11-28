@@ -7,12 +7,24 @@ import com.example.uniride.core.result.DataError
 import com.example.uniride.domain.model.Campus
 import com.example.uniride.domain.model.CampusCode
 import com.example.uniride.domain.model.DomainFixtures.trip
+import com.example.uniride.domain.model.Direction
+import com.example.uniride.domain.model.DomainFixtures.DRIVER_ID
+import com.example.uniride.domain.model.DomainFixtures.PASSENGER_ID
+import com.example.uniride.domain.model.DomainFixtures.reservation
+import com.example.uniride.domain.model.Participant
+import com.example.uniride.domain.model.PreferredMode
+import com.example.uniride.domain.model.Profile
+import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.model.Shift
 import com.example.uniride.domain.model.TripFilters
 import com.example.uniride.domain.model.TripId
+import com.example.uniride.domain.model.User
+import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.campus.RefreshCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
+import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
+import com.example.uniride.domain.usecase.reservation.ObserveMyActiveTripUseCase
 import com.example.uniride.domain.usecase.trip.ObserveFeedFiltersUseCase
 import com.example.uniride.domain.usecase.trip.ObserveLastTripsRefreshUseCase
 import com.example.uniride.domain.usecase.trip.ObserveTripsUseCase
@@ -21,9 +33,12 @@ import com.example.uniride.domain.usecase.trip.SaveFeedFiltersUseCase
 import com.example.uniride.fake.FakeCampusRepository
 import com.example.uniride.fake.FakeFeedFiltersRepository
 import com.example.uniride.fake.FakeNetworkMonitor
+import com.example.uniride.fake.FakeProfileRepository
+import com.example.uniride.fake.FakeReservationRepository
 import com.example.uniride.fake.FakeTripRepository
 import com.example.uniride.fake.MainDispatcherRule
 import com.example.uniride.presentation.common.ContentState
+import com.example.uniride.presentation.common.Greeting
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -34,6 +49,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
@@ -53,8 +69,17 @@ class FeedViewModelTest {
     private val filters = FakeFeedFiltersRepository()
     private val campuses = FakeCampusRepository(listOf(Campus(CampusCode("MONSERRAT"), "Sede Monserrat", emptyList())))
     private val network = FakeNetworkMonitor(initialOnline = true)
+    private val reservations = FakeReservationRepository(currentUserId = PASSENGER_ID.value)
+    private val profiles = FakeProfileRepository(
+        User(
+            id = PASSENGER_ID,
+            email = "nbenitez@uade.edu.ar",
+            profile = Profile("Nicolás Benítez", "Administración", "+5491155550001", PreferredMode.PASAJERO, vehicle = null),
+            rating = null,
+        ),
+    )
 
-    private fun TestScope.viewModel(): FeedViewModel {
+    private fun TestScope.viewModel(clock: Clock = this@FeedViewModelTest.clock): FeedViewModel {
         val viewModel = FeedViewModel(
             observeTrips = ObserveTripsUseCase(trips, clock),
             refreshTrips = RefreshTripsUseCase(trips),
@@ -64,6 +89,8 @@ class FeedViewModelTest {
             refreshCampuses = RefreshCampusesUseCase(campuses),
             observeLastTripsRefresh = ObserveLastTripsRefreshUseCase(trips),
             observeConnectivity = ObserveConnectivityUseCase(network),
+            observeCurrentUser = ObserveCurrentUserUseCase(profiles),
+            observeMyActiveTrip = ObserveMyActiveTripUseCase(trips, reservations, clock),
             clock = clock,
         )
         // uiState is WhileSubscribed: someone has to collect it, like the screen does
@@ -133,7 +160,7 @@ class FeedViewModelTest {
 
         val state = viewModel().uiState.value
 
-        assertEquals(TripFilters(campus = CampusCode("MONSERRAT")), state.filters)
+        assertEquals(TripFilters(campus = CampusCode("MONSERRAT"), direction = Direction.VUELTA), state.filters)
         assertEquals(ContentState.Success(listOf(monserrat)), state.content)
     }
 
@@ -193,5 +220,116 @@ class FeedViewModelTest {
 
         assertEquals(7, options.size)
         assertEquals(java.time.LocalDate.of(2026, 11, 20), options.first())
+    }
+
+    @Test
+    fun `el saludo sigue la hora y usa el nombre de pila`() = runTest(mainDispatcherRule.testDispatcher) {
+        val state = viewModel().uiState.value
+
+        assertEquals(Greeting.AFTERNOON, state.greeting)
+        assertEquals("Nicolás", state.firstName)
+    }
+
+    @Test
+    fun `sin sentido guardado de noche se elige vuelta a casa`() = runTest(mainDispatcherRule.testDispatcher) {
+        assertEquals(Direction.VUELTA, viewModel().uiState.value.filters.direction)
+    }
+
+    @Test
+    fun `sin sentido guardado de manana se elige ida a la sede`() = runTest(mainDispatcherRule.testDispatcher) {
+        val morning = Clock.fixed(Instant.parse("2026-11-20T12:00:00Z"), ZoneId.of("America/Argentina/Buenos_Aires"))
+
+        assertEquals(Direction.IDA, viewModel(morning).uiState.value.filters.direction)
+    }
+
+    @Test
+    fun `el sentido guardado gana sobre el de la hora`() = runTest(mainDispatcherRule.testDispatcher) {
+        filters.saved.value = TripFilters(direction = Direction.IDA)
+
+        assertEquals(Direction.IDA, viewModel().uiState.value.filters.direction)
+    }
+
+    @Test
+    fun `la lista solo muestra el sentido elegido`() = runTest(mainDispatcherRule.testDispatcher) {
+        val ida = trip(direction = Direction.IDA).copy(id = TripId("ida"))
+        givenSavedTrips(monserrat, ida)
+        val viewModel = viewModel()
+
+        assertEquals(ContentState.Success(listOf(monserrat)), viewModel.uiState.value.content)
+
+        viewModel.onAction(FeedAction.ChangeFilters(viewModel.uiState.value.filters.copy(direction = Direction.IDA)))
+
+        assertEquals(ContentState.Success(listOf(ida)), viewModel.uiState.value.content)
+    }
+
+    @Test
+    fun `el viaje ya reservado no aparece en el feed`() = runTest(mainDispatcherRule.testDispatcher) {
+        givenSavedTrips(monserrat, belgrano.copy(id = TripId("otro")))
+        reservations.reservations.value = listOf(reservation(ReservationStatus.PENDIENTE).copy(tripId = TripId("monserrat")))
+
+        val content = viewModel().uiState.value.content
+
+        assertEquals(listOf("otro"), (content as ContentState.Success).data.map { it.id.value })
+    }
+
+    @Test
+    fun `el viaje con solicitud rechazada tampoco aparece`() = runTest(mainDispatcherRule.testDispatcher) {
+        givenSavedTrips(monserrat, belgrano)
+        reservations.reservations.value = listOf(reservation(ReservationStatus.RECHAZADA).copy(tripId = TripId("monserrat")))
+
+        val content = viewModel().uiState.value.content
+
+        assertEquals(listOf("belgrano"), (content as ContentState.Success).data.map { it.id.value })
+    }
+
+    @Test
+    fun `quien conduce no ve sus propios viajes en el feed`() = runTest(mainDispatcherRule.testDispatcher) {
+        val other = belgrano.copy(driver = Participant(UserId("otra"), "Sofía P.", null, null))
+        givenSavedTrips(monserrat, other)
+        profiles.currentUser.value = profiles.currentUser.value?.copy(id = DRIVER_ID)
+
+        val content = viewModel().uiState.value.content
+
+        assertEquals(listOf("belgrano"), (content as ContentState.Success).data.map { it.id.value })
+    }
+
+    @Test
+    fun `restablecer filtros conserva el sentido y quita el resto`() = runTest(mainDispatcherRule.testDispatcher) {
+        givenSavedTrips(monserrat)
+        filters.saved.value = TripFilters(
+            campus = CampusCode("BELGRANO"),
+            direction = Direction.IDA,
+            shift = Shift.MANANA,
+            date = LocalDate.of(2026, 11, 21),
+        )
+        val viewModel = viewModel()
+        assertTrue(viewModel.uiState.value.hasExtraFilters)
+
+        viewModel.onAction(FeedAction.ClearFilters)
+
+        assertEquals(TripFilters(direction = Direction.IDA), filters.saved.value)
+        assertFalse(viewModel.uiState.value.hasExtraFilters)
+    }
+
+    @Test
+    fun `los filtros de la hoja de B2 combinan sede turno y fecha`() = runTest(mainDispatcherRule.testDispatcher) {
+        val tomorrow = monserrat.copy(
+            id = TripId("manana"),
+            schedule = monserrat.schedule.copy(departureDate = LocalDate.of(2026, 11, 21)),
+        )
+        givenSavedTrips(monserrat, belgrano, tomorrow)
+        val viewModel = viewModel()
+
+        viewModel.onAction(
+            FeedAction.ChangeFilters(
+                viewModel.uiState.value.filters.copy(
+                    campus = CampusCode("MONSERRAT"),
+                    shift = Shift.NOCHE,
+                    date = LocalDate.of(2026, 11, 21),
+                ),
+            ),
+        )
+
+        assertEquals(ContentState.Success(listOf(tomorrow)), viewModel.uiState.value.content)
     }
 }

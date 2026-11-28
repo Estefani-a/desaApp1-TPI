@@ -273,10 +273,28 @@ class ReservationUseCasesTest {
     }
 
     @Test
-    fun `sin reserva activa no hay viaje`() = runTest {
-        reservations.reservations.value = listOf(reservation(ReservationStatus.RECHAZADA))
+    fun `sin reserva activa ni rechazada no hay viaje`() = runTest {
+        reservations.reservations.value = listOf(reservation(ReservationStatus.CANCELADA))
 
         assertNull(myTrip().first())
+    }
+
+    @Test
+    fun `una solicitud rechazada de un viaje que no salio se muestra como rechazada`() = runTest {
+        reservations.reservations.value = listOf(reservation(ReservationStatus.RECHAZADA))
+
+        assertEquals(true, myTrip().first()?.isRejectedByDriver)
+    }
+
+    @Test
+    fun `una reserva activa gana sobre una solicitud rechazada`() = runTest {
+        trips.trips.value = trips.trips.value + trip().copy(id = TripId("otro"))
+        reservations.reservations.value = listOf(
+            reservation(ReservationStatus.RECHAZADA),
+            reservation(ReservationStatus.PENDIENTE).copy(id = ReservationId("activa"), tripId = TripId("otro")),
+        )
+
+        assertEquals("activa", myTrip().first()?.reservation?.id?.value)
     }
 
     @Test

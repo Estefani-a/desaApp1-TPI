@@ -54,6 +54,8 @@ import java.time.LocalDate
  *
  * @param campusName name of the campus ("Sede Monserrat"); if the campuses are not loaded yet,
  * the code of the trip is shown
+ * @param showDate draws the day of the trip when it is not today; the start leaves it out when
+ * the whole list is of one day and the header already says it
  * @param isPendingSync the trip was created or changed on this phone and is not on the server yet
  */
 @Composable
@@ -64,6 +66,7 @@ fun TripCard(
     campusName: String? = null,
     isPendingSync: Boolean = false,
     today: LocalDate = LocalDate.now(BusinessZone),
+    showDate: Boolean = true,
 ) {
     val departure = formatTime(trip.schedule.departureTime)
     val openLabel = stringResource(R.string.trip_card_open_description, departure)
@@ -86,7 +89,7 @@ fun TripCard(
             .clickable(onClickLabel = openLabel, onClick = onClick),
     ) {
         Column(modifier = Modifier.padding(Dimens.SpaceL)) {
-            if (trip.schedule.departureDate != today) {
+            if (showDate && trip.schedule.departureDate != today) {
                 Text(
                     text = dateLabel(trip.schedule.departureDate, today),
                     style = MaterialTheme.typography.labelMedium,

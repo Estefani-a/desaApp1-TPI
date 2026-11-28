@@ -149,9 +149,10 @@ class FakeBackendStore(
 
     internal fun toPublicTripDto(trip: StoredTrip, viewerId: String): TripDto {
         val driver = users[trip.driverId]?.user
-        val viewerReservation = reservations.values.firstOrNull {
-            it.tripId == trip.tripId && it.passengerId == viewerId
-        }
+        // Like `Reservation.currentOf`: the active one, otherwise the newest
+        val mine = reservations.values.filter { it.tripId == trip.tripId && it.passengerId == viewerId }
+        val viewerReservation = mine.firstOrNull { it.status == STATUS_PENDING || it.status == STATUS_ACCEPTED }
+            ?: mine.maxByOrNull { it.reservedAt }
         val canSeePrivateDetails = viewerId == trip.driverId ||
             viewerReservation?.status == STATUS_ACCEPTED
 
