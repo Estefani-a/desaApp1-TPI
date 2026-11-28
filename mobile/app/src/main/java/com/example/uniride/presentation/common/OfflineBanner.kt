@@ -1,7 +1,6 @@
 package com.example.uniride.presentation.common
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -18,54 +17,61 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import com.example.uniride.R
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
+import com.example.uniride.presentation.theme.extendedColors
 import java.time.LocalTime
 
 /**
- * "Sin conexión" banner of every screen (12.1). It goes on top of the content, which keeps
- * showing the data saved in Room. [lastUpdatedAt] is the time of the last successful refresh,
- * or `null` if it is not known.
+ * "Sin conexión" strip of every screen (12.1), as in B1c: full width under the top bar, amber,
+ * with the icon and one sentence. It goes on top of the content, which keeps showing the data
+ * saved in Room. [lastUpdatedAt] is the time of the last successful refresh, or `null` if it is
+ * not known.
  */
 @Composable
 fun OfflineBanner(
     lastUpdatedAt: LocalTime?,
     modifier: Modifier = Modifier,
 ) {
+    val title = stringResource(R.string.common_offline_title)
+    val message = if (lastUpdatedAt != null) {
+        stringResource(R.string.common_offline_message_updated_at, formatTime(lastUpdatedAt))
+    } else {
+        stringResource(R.string.common_offline_message)
+    }
     Surface(
-        color = MaterialTheme.colorScheme.tertiaryContainer,
-        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+        color = MaterialTheme.extendedColors.warningContainer,
+        contentColor = MaterialTheme.extendedColors.onWarningContainer,
         modifier = modifier
             .fillMaxWidth()
             .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceM),
-            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceM),
+            modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            // The title says the same: the icon is decorative
+            // The text says the same: the icon is decorative
             Icon(
                 painter = painterResource(R.drawable.ic_cloud_off),
                 contentDescription = null,
-                modifier = Modifier.size(Dimens.IconMedium),
+                modifier = Modifier.size(18.dp),
             )
-            Column {
-                Text(
-                    text = stringResource(R.string.common_offline_title),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Text(
-                    text = if (lastUpdatedAt != null) {
-                        stringResource(R.string.common_offline_message_updated_at, formatTime(lastUpdatedAt))
-                    } else {
-                        stringResource(R.string.common_offline_message)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
+            Text(
+                text = buildAnnotatedString {
+                    withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(title) }
+                    append(". ")
+                    append(message)
+                },
+                style = MaterialTheme.typography.bodySmall,
+            )
         }
     }
 }

@@ -5,8 +5,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import androidx.navigation.toRoute
 import com.example.uniride.R
-import com.example.uniride.presentation.navigation.TopLevelDestination
-import com.example.uniride.presentation.navigation.navigateToTab
+import com.example.uniride.presentation.navigation.navigateToHome
 import com.example.uniride.presentation.reservations.DriverPanelRoute
 import com.example.uniride.presentation.reservations.MyTripRoute
 import kotlinx.serialization.Serializable
@@ -40,7 +39,7 @@ fun NavGraphBuilder.detailGraph(navController: NavController) {
                     popUpTo<SeatRequestedRoute> { inclusive = true }
                 }
             },
-            onGoHome = { navController.navigateToTab(TopLevelDestination.HOME) },
+            onGoHome = { navController.navigateToHome() },
         )
     }
 }

@@ -4,6 +4,7 @@
     <!-- Comunes (N3): los usan todas las pantallas a través de presentation/common -->
     <string name="common_retry">Reintentar</string>
     <string name="common_back">Volver</string>
+    <string name="common_separator_dot">·</string>
     <string name="common_loading">Cargando…</string>
     <string name="common_any">Todos</string>
     <string name="common_pending_sync">Pendiente de sincronizar</string>
@@ -23,8 +24,8 @@
 
     <!-- Banner sin conexión (12.1) -->
     <string name="common_offline_title">Sin conexión</string>
-    <string name="common_offline_message">Estás viendo los últimos datos guardados.</string>
-    <string name="common_offline_message_updated_at">Estás viendo los datos actualizados a las %1$s.</string>
+    <string name="common_offline_message">Mostrando información guardada localmente.</string>
+    <string name="common_offline_message_updated_at">Mostrando información guardada a las %1$s.</string>
     <string name="common_last_updated_at">Actualizado %1$s</string>
 
     <!-- Estados vacíos genéricos -->
@@ -50,7 +51,7 @@
     <string name="trip_card_per_seat">por asiento</string>
     <string name="trip_card_contribution_free">Sin aporte</string>
     <string name="trip_card_verified">Verificado UADE</string>
-    <string name="trip_card_verified_rating">Verificado UADE · ★ %1$s</string>
+    <string name="trip_card_rating_description">Calificación</string>
     <string name="trip_card_full">Sin plazas</string>
     <plurals name="trip_card_seats_available">
         <item quantity="one">%d libre</item>
@@ -60,8 +61,8 @@
 
     <!-- Navegación (G3): barra inferior y selector de modo -->
     <string name="nav_home">Inicio</string>
-    <string name="nav_feed">Explorar</string>
-    <string name="nav_publish">Publicar</string>
+    <string name="nav_my_trips">Mis viajes</string>
+    <string name="nav_notifications">Notificaciones</string>
     <string name="nav_profile">Perfil</string>
     <string name="nav_mode_passenger">Pasajero</string>
     <string name="nav_mode_driver">Conductor</string>
@@ -162,6 +163,9 @@
     <string name="feed_question_ida">¿Vas a la sede?</string>
     <string name="feed_direction_vuelta">Vuelta a casa</string>
     <string name="feed_direction_ida">Ida a la sede</string>
+    <string name="feed_direction_description">Sentido del viaje</string>
+    <string name="feed_filter_active">Filtro activo</string>
+    <string name="feed_meanwhile">Mientras tanto, otros viajes</string>
     <string name="feed_filter_campus">Sede</string>
     <string name="feed_filter_date">Fecha</string>
     <string name="feed_filter_shift">Turno</string>
@@ -274,12 +278,8 @@
 
     <!-- Inicio del pasajero (RF04) -->
     <string name="passenger_home_next_trip">Tu próximo viaje</string>
-    <string name="passenger_home_empty_title">No tenés viajes próximos</string>
-    <string name="passenger_home_empty_message">Buscá un viaje a tu sede y pedí un asiento.</string>
-    <string name="passenger_home_explore">Explorar viajes</string>
     <string name="passenger_home_cancelled_title">Tu viaje fue cancelado</string>
     <string name="passenger_home_cancelled_message">El conductor canceló este viaje. Buscá otro para ir a tu sede.</string>
-    <string name="passenger_home_find_another">Buscar otro viaje</string>
 
     <!-- Panel del conductor C4 (RF04) -->
     <string name="driver_panel_requests_title">Solicitudes</string>
@@ -307,4 +307,18 @@
     <string name="profile_logout_cancel">Cancelar</string>
     <string name="profile_empty_title">No pudimos cargar tu perfil</string>
     <string name="profile_empty_message">Conectate a internet y reintentá para sincronizar tus datos.</string>
+
+    <!-- Mis viajes (B10, C9) -->
+    <string name="my_trips_title">Mis viajes</string>
+    <string name="my_trips_tab_upcoming">Próximos</string>
+    <string name="my_trips_tab_history">Historial</string>
+    <string name="my_trips_when">%1$s · %2$s</string>
+    <string name="my_trips_route">%1$s → %2$s</string>
+    <string name="my_trips_route_with_seats">%1$s → %2$s · %3$d/%4$d</string>
+    <string name="my_trips_open_description">Ver el viaje de las %1$s</string>
+    <string name="my_trips_empty_upcoming_title">No tenés viajes próximos</string>
+    <string name="my_trips_empty_upcoming_passenger">Cuando pidas un asiento en un viaje, aparece acá.</string>
+    <string name="my_trips_empty_upcoming_driver">Cuando publiques un viaje, aparece acá.</string>
+    <string name="my_trips_empty_history_title">Todavía no hay viajes en tu historial</string>
+    <string name="my_trips_empty_history_message">Los viajes que terminen o se cancelen quedan acá.</string>
 </resources>

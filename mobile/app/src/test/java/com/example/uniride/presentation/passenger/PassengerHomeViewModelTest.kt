@@ -67,7 +67,7 @@ class PassengerHomeViewModelTest {
         (uiState.value.content as ContentState.Success).data
 
     @Test
-    fun `sin reservas activas invita a explorar`() = runTest(mainDispatcherRule.testDispatcher) {
+    fun `sin reservas activas no hay viaje arriba del feed`() = runTest(mainDispatcherRule.testDispatcher) {
         reservations.reservations.value = listOf(reservation(ReservationStatus.CANCELADA))
 
         assertEquals(ContentState.Empty, viewModel().uiState.value.content)
@@ -94,16 +94,6 @@ class PassengerHomeViewModelTest {
         viewModel.effects.test {
             viewModel.onAction(PassengerHomeAction.OpenMyTrip)
             assertEquals(PassengerHomeEffect.NavigateToMyTrip(TRIP_ID.value), awaitItem())
-        }
-    }
-
-    @Test
-    fun `explorar lleva al feed`() = runTest(mainDispatcherRule.testDispatcher) {
-        val viewModel = viewModel()
-
-        viewModel.effects.test {
-            viewModel.onAction(PassengerHomeAction.ExploreTrips)
-            assertEquals(PassengerHomeEffect.NavigateToFeed, awaitItem())
         }
     }
 

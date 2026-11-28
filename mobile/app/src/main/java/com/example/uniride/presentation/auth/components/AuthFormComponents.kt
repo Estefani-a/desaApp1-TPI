@@ -1,13 +1,11 @@
 package com.example.uniride.presentation.auth.components
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -23,6 +21,7 @@ import androidx.compose.ui.text.input.VisualTransformation
 import com.example.uniride.R
 import com.example.uniride.domain.validation.EmailValidationError
 import com.example.uniride.domain.validation.PasswordValidationError
+import com.example.uniride.presentation.common.LabeledTextField
 
 @StringRes
 fun EmailValidationError.messageRes(): Int = when (this) {
@@ -40,7 +39,10 @@ fun PasswordValidationError.messageRes(): Int = when (this) {
     PasswordValidationError.MISSING_DIGIT -> R.string.auth_error_password_digit
 }
 
-/** Password field with visibility toggle and accessible contentDescription (RF01, RNF01). */
+/**
+ * Password field of the guide (A2): the lock on the left and the eye that shows or hides the
+ * password on the right, with its contentDescription (RF01, RNF01).
+ */
 @Composable
 fun PasswordTextField(
     value: String,
@@ -54,14 +56,13 @@ fun PasswordTextField(
     keyboardActions: KeyboardActions = KeyboardActions.Default,
 ) {
     var visible by rememberSaveable { mutableStateOf(false) }
-    val bottomText = error ?: supportingText
 
-    OutlinedTextField(
+    LabeledTextField(
         value = value,
         onValueChange = onValueChange,
-        label = { Text(label) },
-        supportingText = bottomText?.let { { Text(it) } },
-        isError = error != null,
+        label = label,
+        error = error,
+        supportingText = supportingText,
         enabled = enabled,
         singleLine = true,
         visualTransformation = if (visible) VisualTransformation.None else PasswordVisualTransformation(),
@@ -71,7 +72,8 @@ fun PasswordTextField(
             autoCorrectEnabled = false,
         ),
         keyboardActions = keyboardActions,
-        trailingIcon = {
+        leadingIconRes = R.drawable.ic_lock,
+        trailing = {
             IconButton(onClick = { visible = !visible }, enabled = enabled) {
                 Icon(
                     painter = painterResource(
@@ -80,9 +82,10 @@ fun PasswordTextField(
                     contentDescription = stringResource(
                         if (visible) R.string.auth_password_hide else R.string.auth_password_show,
                     ),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier,
     )
 }

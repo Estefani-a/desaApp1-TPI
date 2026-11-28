@@ -4,8 +4,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.example.uniride.domain.model.AppMode
-import com.example.uniride.presentation.navigation.TopLevelDestination
-import com.example.uniride.presentation.navigation.navigateToTab
+import com.example.uniride.presentation.detail.TripDetailRoute
 import com.example.uniride.presentation.publish.PublishTripRoute
 import com.example.uniride.presentation.reservations.DriverPanelRoute
 import com.example.uniride.presentation.reservations.MyTripRoute
@@ -16,7 +15,7 @@ import kotlinx.serialization.Serializable
 data object HomeRoute
 
 /**
- * @param passengerHome start of the passenger mode and [driverHome] C1 of the driver mode. Only
+ * @param passengerHome start of the passenger mode (B1 with the active trip on top, B4/B5/B7) and [driverHome] C1 of the driver mode. Only
  * instrumented tests, which have no Hilt, pass other ones.
  */
 fun NavGraphBuilder.homeGraph(
@@ -33,7 +32,7 @@ fun NavGraphBuilder.homeGraph(
             onAction = { action ->
                 when (action) {
                     is HomeAction.OpenMyTrip -> navController.navigate(MyTripRoute(action.tripId))
-                    HomeAction.ExploreTrips -> navController.navigateToTab(TopLevelDestination.FEED)
+                    is HomeAction.OpenTrip -> navController.navigate(TripDetailRoute(action.tripId))
                     HomeAction.PublishTrip -> navController.navigate(PublishTripRoute)
                     is HomeAction.OpenDriverPanel -> navController.navigate(DriverPanelRoute(action.tripId))
                 }

@@ -12,7 +12,7 @@ import androidx.navigation.compose.navigation
 import androidx.navigation.testing.TestNavHostController
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.uniride.domain.model.TripId
-import com.example.uniride.presentation.feed.FeedRoute
+import com.example.uniride.presentation.mytrips.MyTripsRoute
 import com.example.uniride.presentation.home.HomeRoute
 import com.example.uniride.presentation.reservations.DriverPanelRoute
 import com.example.uniride.presentation.reservations.MyTripRoute
@@ -43,7 +43,7 @@ class PushNavigationTest {
             NavHost(navController, startDestination = MainGraphRoute) {
                 navigation<MainGraphRoute>(startDestination = HomeRoute) {
                     composable<HomeRoute> {}
-                    composable<FeedRoute> {}
+                    composable<MyTripsRoute> {}
                     composable<DriverPanelRoute> {}
                     composable<MyTripRoute> {}
                 }
@@ -53,7 +53,7 @@ class PushNavigationTest {
 
     private fun backStack(): List<KClass<*>> =
         navController.currentBackStack.value.mapNotNull { entry ->
-            listOf(HomeRoute::class, FeedRoute::class, DriverPanelRoute::class, MyTripRoute::class)
+            listOf(HomeRoute::class, MyTripsRoute::class, DriverPanelRoute::class, MyTripRoute::class)
                 .firstOrNull { entry.destination.hasRoute(it) }
         }
 
@@ -65,7 +65,7 @@ class PushNavigationTest {
     @Test
     fun unaSolicitudNuevaAbreElPanelArribaDelInicio() {
         start()
-        rule.runOnIdle { navController.navigateToTab(TopLevelDestination.FEED) }
+        rule.runOnIdle { navController.navigateToTab(TopLevelDestination.MY_TRIPS) }
 
         openFromPush(PushDestination.DriverPanel(TRIP_ID))
 
@@ -75,13 +75,13 @@ class PushNavigationTest {
     @Test
     fun laPestanaQueEstabaAbiertaVuelveAlTocarla() {
         start()
-        rule.runOnIdle { navController.navigateToTab(TopLevelDestination.FEED) }
+        rule.runOnIdle { navController.navigateToTab(TopLevelDestination.MY_TRIPS) }
         openFromPush(PushDestination.MyTrip(TRIP_ID))
 
-        rule.runOnIdle { navController.navigateToTab(TopLevelDestination.FEED) }
+        rule.runOnIdle { navController.navigateToTab(TopLevelDestination.MY_TRIPS) }
         rule.waitForIdle()
 
-        assertEquals(listOf(HomeRoute::class, FeedRoute::class), backStack())
+        assertEquals(listOf(HomeRoute::class, MyTripsRoute::class), backStack())
     }
 
     @Test

@@ -22,8 +22,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.uniride.R
 import com.example.uniride.domain.model.ReservationStatus
+import com.example.uniride.presentation.common.PendingSyncChip
 import com.example.uniride.presentation.common.StatusChip
-import com.example.uniride.presentation.common.StatusTone
 import com.example.uniride.presentation.common.labelRes
 import com.example.uniride.presentation.common.tone
 import com.example.uniride.presentation.theme.Dimens
@@ -52,11 +52,7 @@ fun ReservationStatusRow(status: ReservationStatus, isPendingSync: Boolean, modi
     ) {
         StatusChip(text = stringResource(status.labelRes), tone = status.tone)
         if (isPendingSync) {
-            StatusChip(
-                text = stringResource(R.string.common_pending_sync),
-                tone = StatusTone.INFO,
-                iconRes = R.drawable.ic_schedule,
-            )
+            PendingSyncChip()
         }
     }
 }

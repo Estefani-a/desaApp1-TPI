@@ -57,6 +57,7 @@ import java.time.LocalTime
 fun FeedRoute(
     onOpenTrip: (tripId: String) -> Unit,
     modifier: Modifier = Modifier,
+    activeTrip: (@Composable () -> Unit)? = null,
     viewModel: FeedViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -77,13 +78,17 @@ fun FeedRoute(
         onAction = viewModel::onAction,
         modifier = modifier,
         snackbarHostState = snackbarHostState,
+        activeTrip = activeTrip,
     )
 }
 
 /**
- * B1 Explorar (RF03), as in the guide: the question of the direction, the filters and the list
- * of trips with pull to refresh. Offline it keeps showing the saved trips under the "Sin
+ * B1 Inicio del pasajero (RF03), as in the guide: the question of the direction, the filters and
+ * the list of trips with pull to refresh. Offline it keeps showing the saved trips under the "Sin
  * conexión" banner (12.1).
+ *
+ * @param activeTrip the card of the passenger's active trip (B4/B5/B7). With it, as in B4, it
+ * goes first and the list follows under "Mientras tanto, otros viajes", without the filters.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -92,6 +97,7 @@ fun FeedScreen(
     onAction: (FeedAction) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
+    activeTrip: (@Composable () -> Unit)? = null,
 ) {
     // The shell with the bottom bar already leaves the space of the system bars
     Scaffold(
@@ -108,20 +114,31 @@ fun FeedScreen(
             if (state.isOffline) {
                 OfflineBanner(lastUpdatedAt = state.lastUpdatedAt)
             }
-            Text(
-                text = stringResource(headerRes(state.filters.direction)),
-                style = MaterialTheme.typography.headlineSmall,
-                modifier = Modifier
-                    .padding(horizontal = Dimens.ScreenPadding)
-                    .padding(top = Dimens.SpaceL)
-                    .semantics { heading() },
-            )
-            FeedFilters(
-                filters = state.filters,
-                campuses = state.campuses,
-                dateOptions = state.dateOptions,
-                onChange = { onAction(FeedAction.ChangeFilters(it)) },
-            )
+            if (activeTrip != null) {
+                activeTrip()
+                Text(
+                    text = stringResource(R.string.feed_meanwhile),
+                    style = MaterialTheme.typography.titleMedium,
+                    modifier = Modifier
+                        .padding(horizontal = Dimens.ScreenPadding)
+                        .semantics { heading() },
+                )
+            } else {
+                Text(
+                    text = stringResource(headerRes(state.filters.direction)),
+                    style = MaterialTheme.typography.headlineSmall,
+                    modifier = Modifier
+                        .padding(horizontal = Dimens.ScreenPadding)
+                        .padding(top = Dimens.SpaceS)
+                        .semantics { heading() },
+                )
+                FeedFilters(
+                    filters = state.filters,
+                    campuses = state.campuses,
+                    dateOptions = state.dateOptions,
+                    onChange = { onAction(FeedAction.ChangeFilters(it)) },
+                )
+            }
             PullToRefreshBox(
                 isRefreshing = state.isRefreshing,
                 onRefresh = { onAction(FeedAction.Refresh) },

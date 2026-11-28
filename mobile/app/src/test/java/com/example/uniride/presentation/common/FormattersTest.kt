@@ -15,9 +15,9 @@ class FormattersTest {
 
     @Test
     fun `el aporte se muestra en pesos con separador de miles`() {
-        assertEquals("$ 3.500", formatMoney(3500))
-        assertEquals("$ 0", formatMoney(0))
-        assertEquals("$ 12.000", formatMoney(12000))
+        assertEquals("$3.500", formatMoney(3500))
+        assertEquals("$0", formatMoney(0))
+        assertEquals("$12.000", formatMoney(12000))
     }
 
     @Test

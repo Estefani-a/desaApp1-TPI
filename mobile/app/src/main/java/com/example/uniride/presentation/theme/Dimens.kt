@@ -17,6 +17,13 @@ object Dimens {
     /** Minimum size of anything the user can touch (RNF01). */
     val MinTouchTarget = 48.dp
 
+    /** Height of the buttons and text fields of the guide. */
+    val ControlHeight = 52.dp
+
+    /** Round icon buttons of the top bars (back, bell). */
+    val TopBarIconButton = 44.dp
+
+    val IconXs = 14.dp
     val IconSmall = 16.dp
     val IconMedium = 24.dp
     val IconLarge = 48.dp

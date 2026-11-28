@@ -2,20 +2,12 @@ package com.example.uniride.presentation.passenger
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -34,13 +26,10 @@ import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.usecase.reservation.MyTrip
 import com.example.uniride.presentation.common.ContentState
-import com.example.uniride.presentation.common.ContentStateHost
-import com.example.uniride.presentation.common.EmptyState
 import com.example.uniride.presentation.common.LocalAppSnackbar
-import com.example.uniride.presentation.common.OfflineBanner
 import com.example.uniride.presentation.common.PreviewData
-import com.example.uniride.presentation.common.PrimaryButton
 import com.example.uniride.presentation.common.TripCard
+import com.example.uniride.presentation.feed.FeedRoute
 import com.example.uniride.presentation.reservations.components.RejectionNotice
 import com.example.uniride.presentation.reservations.components.ReservationStatusRow
 import com.example.uniride.presentation.reservations.passengerMessageRes
@@ -48,15 +37,18 @@ import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
 import java.time.Instant
 
+/**
+ * B1 Inicio del pasajero: the feed ([FeedRoute], RF03) with the active trip on top when there is
+ * one (RF04, B4/B5/B7). Each part keeps its own ViewModel: this one only adds the active trip.
+ */
 @Composable
 fun PassengerHomeRoute(
     onOpenMyTrip: (tripId: String) -> Unit,
-    onExplore: () -> Unit,
+    onOpenTrip: (tripId: String) -> Unit,
     modifier: Modifier = Modifier,
     viewModel: PassengerHomeViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val snackbarHostState = remember { SnackbarHostState() }
     val appSnackbar = LocalAppSnackbar.current
     val resources = LocalResources.current
 
@@ -64,72 +56,38 @@ fun PassengerHomeRoute(
         viewModel.effects.collect { effect ->
             when (effect) {
                 is PassengerHomeEffect.NavigateToMyTrip -> onOpenMyTrip(effect.tripId)
-                PassengerHomeEffect.NavigateToFeed -> onExplore()
-                is PassengerHomeEffect.ShowMessage -> {
-                    val message = resources.getString(effect.messageRes)
-                    if (appSnackbar != null) appSnackbar.show(message) else snackbarHostState.showSnackbar(message)
-                }
+                is PassengerHomeEffect.ShowMessage -> appSnackbar?.show(resources.getString(effect.messageRes))
             }
         }
     }
 
-    PassengerHomeScreen(
-        state = state,
-        onAction = viewModel::onAction,
+    FeedRoute(
+        onOpenTrip = onOpenTrip,
         modifier = modifier,
-        snackbarHostState = snackbarHostState,
+        activeTrip = if (state.content is ContentState.Success) {
+            { PassengerHomeScreen(state = state, onAction = viewModel::onAction) }
+        } else {
+            null
+        },
     )
 }
 
 /**
- * Start of the passenger (RF04): the card of the next trip with the status of the request (or
- * the notice that the driver cancelled it, with a way to look for another one), or
- * an invitation to explore. Offline it keeps the saved trip under the banner (12.1).
+ * Active trip of the passenger, on top of the feed (B4/B5/B7): the status of the request (or
+ * the notice that the driver cancelled the trip) and the card of the trip. Only drawn with a
+ * trip: without one (loading, empty or a failed refresh) the start is just the feed, which
+ * shows its own loading, empty, error and offline states.
  */
 @Composable
 fun PassengerHomeScreen(
     state: PassengerHomeUiState,
     onAction: (PassengerHomeAction) -> Unit,
     modifier: Modifier = Modifier,
-    snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    // The shell with the bottom bar already leaves the space of the system bars
-    Scaffold(
-        modifier = modifier,
-        contentWindowInsets = WindowInsets(0),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
-    ) { padding ->
-        Column(modifier = Modifier.padding(padding).fillMaxSize()) {
-            if (state.isOffline) {
-                OfflineBanner(lastUpdatedAt = null)
-            }
-            ContentStateHost(
-                state = state.content,
-                onRetry = { onAction(PassengerHomeAction.Refresh) },
-                modifier = Modifier.weight(1f),
-                empty = {
-                    EmptyState(
-                        title = stringResource(R.string.passenger_home_empty_title),
-                        message = stringResource(R.string.passenger_home_empty_message),
-                        actionLabel = stringResource(R.string.passenger_home_explore),
-                        onAction = { onAction(PassengerHomeAction.ExploreTrips) },
-                    )
-                },
-            ) { content ->
-                NextTrip(content = content, onAction = onAction)
-            }
-        }
-    }
-}
-
-@Composable
-private fun NextTrip(content: PassengerHomeContent, onAction: (PassengerHomeAction) -> Unit) {
+    val content = (state.content as? ContentState.Success)?.data ?: return
     val myTrip = content.myTrip
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .verticalScroll(rememberScrollState())
-            .padding(Dimens.ScreenPadding),
+        modifier = modifier.padding(horizontal = Dimens.ScreenPadding),
         verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM),
     ) {
         myTrip.rejection?.let { rejection ->
@@ -142,7 +100,7 @@ private fun NextTrip(content: PassengerHomeContent, onAction: (PassengerHomeActi
             text = stringResource(
                 if (myTrip.isCancelledByDriver) R.string.passenger_home_cancelled_title else R.string.passenger_home_next_trip,
             ),
-            style = MaterialTheme.typography.titleLarge,
+            style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() },
         )
         if (myTrip.isCancelledByDriver) {
@@ -159,12 +117,6 @@ private fun NextTrip(content: PassengerHomeContent, onAction: (PassengerHomeActi
             campusName = content.campusName,
             onClick = { onAction(PassengerHomeAction.OpenMyTrip) },
         )
-        if (myTrip.isCancelledByDriver) {
-            PrimaryButton(
-                text = stringResource(R.string.passenger_home_find_another),
-                onClick = { onAction(PassengerHomeAction.ExploreTrips) },
-            )
-        }
     }
 }
 
@@ -197,7 +149,7 @@ private fun PassengerHomeTripPreview() {
 
 @Preview(showBackground = true)
 @Composable
-private fun PassengerHomeOfflineRejectionPreview() {
+private fun PassengerHomeRejectionPreview() {
     val myTrip = previewMyTrip.copy(isPendingSync = true, rejection = ReservationRejection.TRIP_ALREADY_DEPARTED)
     UniRideTheme {
         PassengerHomeScreen(
@@ -222,25 +174,6 @@ private fun PassengerHomeCancelledByDriverPreview() {
             state = PassengerHomeUiState(
                 content = ContentState.Success(PassengerHomeContent(myTrip, "Sede Monserrat")),
             ),
-            onAction = {},
-        )
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun PassengerHomeEmptyPreview() {
-    UniRideTheme {
-        PassengerHomeScreen(state = PassengerHomeUiState(content = ContentState.Empty), onAction = {})
-    }
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun PassengerHomeErrorPreview() {
-    UniRideTheme {
-        PassengerHomeScreen(
-            state = PassengerHomeUiState(content = ContentState.Error(R.string.common_error_no_connection)),
             onAction = {},
         )
     }

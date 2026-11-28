@@ -1,24 +1,29 @@
 package com.example.uniride.presentation.navigation
 
-import com.example.uniride.domain.model.AppMode
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TopLevelDestinationTest {
 
     @Test
-    fun `el pasajero ve inicio, explorar y perfil`() {
+    fun `la barra tiene inicio, mis viajes y perfil, igual en los dos modos`() {
         assertEquals(
-            listOf(TopLevelDestination.HOME, TopLevelDestination.FEED, TopLevelDestination.PROFILE),
-            TopLevelDestination.forMode(AppMode.PASAJERO),
+            listOf(TopLevelDestination.HOME, TopLevelDestination.MY_TRIPS, TopLevelDestination.PROFILE),
+            TopLevelDestination.entries,
         )
     }
 
     @Test
-    fun `el conductor ve inicio, publicar y perfil`() {
-        assertEquals(
-            listOf(TopLevelDestination.HOME, TopLevelDestination.PUBLISH, TopLevelDestination.PROFILE),
-            TopLevelDestination.forMode(AppMode.CONDUCTOR),
-        )
+    fun `el selector de modo y la campana van en inicio y mis viajes, no en perfil`() {
+        assertTrue(TopLevelDestination.HOME.showsModeBar)
+        assertTrue(TopLevelDestination.MY_TRIPS.showsModeBar)
+        assertFalse(TopLevelDestination.PROFILE.showsModeBar)
+    }
+
+    @Test
+    fun `perfil muestra las iniciales en lugar de un icono`() {
+        assertEquals(null, TopLevelDestination.PROFILE.iconRes)
     }
 }

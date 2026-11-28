@@ -29,8 +29,8 @@ fun formatTime(time: LocalTime): String = time.format(TimeFormatter)
 /** `jue 20 nov`, without the dots some JDKs add to the abbreviations. */
 fun formatDayMonth(date: LocalDate): String = date.format(DayMonthFormatter).replace(".", "")
 
-/** `$ 3.500`. Amounts are whole pesos (docs/API.md §1). */
-fun formatMoney(pesos: Int): String = "$ " + NumberFormat.getIntegerInstance(SpanishArgentina).format(pesos)
+/** `$3.500`, as in the guide. Amounts are whole pesos (docs/API.md §1). */
+fun formatMoney(pesos: Int): String = "$" + NumberFormat.getIntegerInstance(SpanishArgentina).format(pesos)
 
 /** `4,8`. */
 fun formatRating(rating: Double): String = String.format(SpanishArgentina, "%.1f", rating)

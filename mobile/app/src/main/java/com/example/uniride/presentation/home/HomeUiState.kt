@@ -12,7 +12,9 @@ data class HomeUiState(
 
 sealed interface HomeAction {
     data class OpenMyTrip(val tripId: String) : HomeAction
-    data object ExploreTrips : HomeAction
+
+    /** A trip of the feed: B3 Detalle. */
+    data class OpenTrip(val tripId: String) : HomeAction
     data object PublishTrip : HomeAction
     data class OpenDriverPanel(val tripId: String) : HomeAction
 }

@@ -27,8 +27,8 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * Start of the passenger (RF04): the card of the next trip, read from the phone so it works
- * offline (12.1), or an invitation to explore. The server is only asked for news, on open and
+ * Active trip on the start of the passenger (RF04): the card of the next trip, read from the
+ * phone so it works offline (12.1), above the feed of B1. The server is only asked for news, on open and
  * when the connection comes back.
  */
 @HiltViewModel
@@ -65,7 +65,6 @@ class PassengerHomeViewModel @Inject constructor(
     fun onAction(action: PassengerHomeAction) {
         when (action) {
             PassengerHomeAction.Refresh -> refresh()
-            PassengerHomeAction.ExploreTrips -> send(PassengerHomeEffect.NavigateToFeed)
             PassengerHomeAction.OpenMyTrip -> currentTrip()?.let {
                 send(PassengerHomeEffect.NavigateToMyTrip(it.trip.id.value))
             }

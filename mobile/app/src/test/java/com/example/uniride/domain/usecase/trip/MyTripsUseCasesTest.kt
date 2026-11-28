@@ -1,0 +1,112 @@
+package com.example.uniride.domain.usecase.trip
+
+import com.example.uniride.domain.model.DomainFixtures
+import com.example.uniride.domain.model.DomainFixtures.trip
+import com.example.uniride.domain.model.ReservationId
+import com.example.uniride.domain.model.ReservationStatus
+import com.example.uniride.domain.model.TripId
+import com.example.uniride.domain.model.TripStatus
+import com.example.uniride.fake.FakeReservationRepository
+import com.example.uniride.fake.FakeTripRepository
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+
+/** Mis viajes (B10, C9): what goes to Próximos and what to Historial. "Now" is 2026-11-20 18:00. */
+class MyTripsUseCasesTest {
+
+    private val clock = Clock.fixed(Instant.parse("2026-11-20T21:00:00Z"), ZoneId.of("America/Argentina/Buenos_Aires"))
+    private val trips = FakeTripRepository()
+    private val reservations = FakeReservationRepository(currentUserId = DomainFixtures.PASSENGER_ID.value)
+
+    private fun saved(
+        id: String,
+        status: TripStatus = TripStatus.ABIERTO,
+        date: LocalDate = LocalDate.of(2026, 11, 20),
+        time: LocalTime = LocalTime.of(22, 15),
+    ) = trip(status = status, date = date, time = time).copy(id = TripId(id))
+
+    private fun reservationOn(
+        tripId: String,
+        status: ReservationStatus,
+        id: String = "res-$tripId",
+        reservedAt: Instant = Instant.parse("2026-11-20T20:00:00Z"),
+    ) = DomainFixtures.reservation(status).copy(id = ReservationId(id), tripId = TripId(tripId), reservedAt = reservedAt)
+
+    @Test
+    fun `el conductor ve proximos los abiertos o completos que no salieron y el resto en historial`() = runTest {
+        trips.publishedTrips.value = listOf(
+            saved("manana", date = LocalDate.of(2026, 11, 21)),
+            saved("completo", TripStatus.COMPLETO, time = LocalTime.of(20, 0)),
+            saved("finalizado", TripStatus.FINALIZADO, date = LocalDate.of(2026, 11, 18)),
+            saved("cancelado", TripStatus.CANCELADO, date = LocalDate.of(2026, 11, 19)),
+            saved("pasado", time = LocalTime.of(9, 0)),
+        )
+        trips.pendingTripIds.value = setOf(TripId("manana"))
+
+        val overview = ObserveDriverTripsUseCase(trips, clock)().first()
+
+        assertEquals(listOf("completo", "manana"), overview.upcoming.map { it.trip.id.value })
+        assertEquals(listOf("pasado", "cancelado", "finalizado"), overview.history.map { it.trip.id.value })
+        assertEquals(listOf(false, true), overview.upcoming.map { it.isPendingSync })
+        assertTrue(overview.upcoming.all { it.reservationStatus == null })
+    }
+
+    @Test
+    fun `el pasajero ve proximas las reservas activas de viajes que no salieron`() = runTest {
+        trips.trips.value = listOf(
+            saved("aceptado"),
+            saved("pendiente", date = LocalDate.of(2026, 11, 22)),
+            saved("rechazado"),
+            saved("cancelado-por-conductor", TripStatus.CANCELADO),
+            saved("finalizado", TripStatus.FINALIZADO, date = LocalDate.of(2026, 11, 10)),
+        )
+        reservations.reservations.value = listOf(
+            reservationOn("aceptado", ReservationStatus.ACEPTADA),
+            reservationOn("pendiente", ReservationStatus.PENDIENTE),
+            reservationOn("rechazado", ReservationStatus.RECHAZADA),
+            reservationOn("cancelado-por-conductor", ReservationStatus.CANCELADA),
+            reservationOn("finalizado", ReservationStatus.ACEPTADA),
+        )
+        reservations.pendingIds.value = setOf(ReservationId("res-pendiente"))
+
+        val overview = ObservePassengerTripsUseCase(trips, reservations, clock)().first()
+
+        assertEquals(listOf("aceptado", "pendiente"), overview.upcoming.map { it.trip.id.value })
+        assertEquals(listOf(ReservationStatus.ACEPTADA, ReservationStatus.PENDIENTE), overview.upcoming.map { it.reservationStatus })
+        assertEquals(listOf(false, true), overview.upcoming.map { it.isPendingSync })
+        assertEquals(
+            setOf("rechazado", "cancelado-por-conductor", "finalizado"),
+            overview.history.map { it.trip.id.value }.toSet(),
+        )
+        assertEquals("finalizado", overview.history.last().trip.id.value)
+    }
+
+    @Test
+    fun `con varias reservas en el mismo viaje cuenta la mas nueva`() = runTest {
+        trips.trips.value = listOf(saved("viaje"))
+        reservations.reservations.value = listOf(
+            reservationOn("viaje", ReservationStatus.CANCELADA, id = "vieja", reservedAt = Instant.parse("2026-11-20T19:00:00Z")),
+            reservationOn("viaje", ReservationStatus.PENDIENTE, id = "nueva", reservedAt = Instant.parse("2026-11-20T20:30:00Z")),
+        )
+
+        val overview = ObservePassengerTripsUseCase(trips, reservations, clock)().first()
+
+        assertEquals(listOf(ReservationStatus.PENDIENTE), overview.upcoming.map { it.reservationStatus })
+        assertTrue(overview.history.isEmpty())
+    }
+
+    @Test
+    fun `sin reservas no hay viajes`() = runTest {
+        val overview = ObservePassengerTripsUseCase(trips, reservations, clock)().first()
+
+        assertTrue(overview.isEmpty)
+    }
+}

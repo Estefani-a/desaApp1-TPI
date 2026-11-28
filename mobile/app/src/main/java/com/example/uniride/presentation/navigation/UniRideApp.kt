@@ -41,6 +41,8 @@ import com.example.uniride.presentation.home.DefaultPassengerHome
 import com.example.uniride.presentation.home.DriverHome
 import com.example.uniride.presentation.home.HomeRoute
 import com.example.uniride.presentation.home.PassengerHome
+import com.example.uniride.presentation.mytrips.DefaultMyTripsContent
+import com.example.uniride.presentation.mytrips.MyTripsContent
 import com.example.uniride.presentation.profile.DefaultProfileContent
 import com.example.uniride.presentation.profile.ProfileContent
 
@@ -75,6 +77,7 @@ fun UniRideAppRoute(
     UniRideApp(
         appMode = state.appMode,
         availableModes = state.availableModes,
+        userName = state.userName,
         onModeChange = { viewModel.onAction(AppAction.ChangeMode(it)) },
         modifier = modifier,
         startDestination = if (startsLoggedIn) MainGraphRoute else AuthGraphRoute,
@@ -91,10 +94,12 @@ fun UniRideAppRoute(
 }
 
 /**
- * Shell of the app: the bottom bar with the mode selector around [UniRideNavHost]. Choosing a
- * mode goes back to its Home tab.
+ * Shell of the app, as in the guide: the bottom bar (Inicio · Mis viajes · Perfil) around
+ * [UniRideNavHost] and, on Inicio and Mis viajes, the bar with the mode selector and the bell.
+ * Choosing a mode keeps the tab: the same tab shows the screens of the other mode.
  *
- * @param passengerHome, [driverHome], [loginContent] and [profileContent] only exist so
+ * @param userName full name of the user, for the initials of the Perfil tab
+ * @param passengerHome, [driverHome], [myTripsContent], [loginContent] and [profileContent] only exist so
  * instrumented tests, which have no Hilt, can replace Hilt-backed screens with plain composables;
  * the app uses the defaults.
  */
@@ -104,15 +109,17 @@ fun UniRideApp(
     availableModes: Set<AppMode>,
     onModeChange: (AppMode) -> Unit,
     modifier: Modifier = Modifier,
+    userName: String? = null,
     startDestination: Any = AuthGraphRoute,
     navController: NavHostController = rememberNavController(),
     passengerHome: PassengerHome = DefaultPassengerHome,
     driverHome: DriverHome = DefaultDriverHome,
+    myTripsContent: MyTripsContent = DefaultMyTripsContent,
     loginContent: LoginContent = DefaultLoginContent,
     profileContent: ProfileContent = DefaultProfileContent,
 ) {
     val currentDestination = navController.currentBackStackEntryAsState().value?.destination
-    val currentTab = currentDestination?.topLevelDestination(appMode)
+    val currentTab = currentDestination?.topLevelDestination()
 
     // MainActivity is singleTop (for pushes), so deep links arriving while the app is open
     // come through onNewIntent and need to be forwarded to NavController explicitly.
@@ -132,18 +139,20 @@ fun UniRideApp(
     Scaffold(
         modifier = modifier,
         snackbarHost = { SnackbarHost(snackbarHostState) },
+        topBar = {
+            if (currentTab?.showsModeBar == true) {
+                UniRideModeBar(
+                    appMode = appMode,
+                    availableModes = availableModes,
+                    onModeChange = { mode -> if (mode != appMode) onModeChange(mode) },
+                )
+            }
+        },
         bottomBar = {
             if (currentTab != null) {
                 UniRideBottomBar(
-                    appMode = appMode,
-                    availableModes = availableModes,
                     selected = currentTab,
-                    onModeChange = { mode ->
-                        if (mode != appMode) {
-                            onModeChange(mode)
-                            navController.navigateToTab(TopLevelDestination.HOME)
-                        }
-                    },
+                    userName = userName,
                     onTabClick = { tab -> navController.navigateToTab(tab) },
                 )
             }
@@ -157,6 +166,7 @@ fun UniRideApp(
                 startDestination = startDestination,
                 passengerHome = passengerHome,
                 driverHome = driverHome,
+                myTripsContent = myTripsContent,
                 loginContent = loginContent,
                 profileContent = profileContent,
             )
@@ -165,8 +175,8 @@ fun UniRideApp(
 }
 
 /** Tab of the bottom bar that [this] destination belongs to, or `null` to hide the bar. */
-private fun NavDestination.topLevelDestination(mode: AppMode): TopLevelDestination? =
-    TopLevelDestination.forMode(mode).firstOrNull { tab ->
+private fun NavDestination.topLevelDestination(): TopLevelDestination? =
+    TopLevelDestination.entries.firstOrNull { tab ->
         hierarchy.any { it.hasRoute(tab.routeClass) }
     }
 
@@ -176,6 +186,17 @@ internal fun NavController.navigateToTab(tab: TopLevelDestination) {
         popUpTo<HomeRoute> { saveState = true }
         launchSingleTop = true
         restoreState = true
+    }
+}
+
+/**
+ * Back to Inicio from a screen opened on top of it (for example "Volver al inicio" of B5).
+ * [navigateToTab] does not work there: it would save the stack above Inicio and restore it right
+ * away, so the user would stay where they were.
+ */
+internal fun NavController.navigateToHome() {
+    if (!popBackStack<HomeRoute>(inclusive = false)) {
+        navigate(HomeRoute) { launchSingleTop = true }
     }
 }
 

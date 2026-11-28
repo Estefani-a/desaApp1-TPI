@@ -111,6 +111,14 @@ class AppViewModelTest {
     }
 
     @Test
+    fun `conoce el nombre del usuario para las iniciales de perfil`() = runTest(mainDispatcherRule.testDispatcher) {
+        session.login(EMAIL, PASSWORD)
+        profiles.currentUser.value = user(PreferredMode.PASAJERO, withVehicle = false)
+
+        assertEquals("Lucía Fernández", viewModel().uiState.value.userName)
+    }
+
+    @Test
     fun `cuando la sesion termina lo avisa`() = runTest(mainDispatcherRule.testDispatcher) {
         session.login(EMAIL, PASSWORD)
         val viewModel = viewModel()

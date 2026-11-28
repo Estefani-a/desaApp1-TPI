@@ -1,50 +1,65 @@
 package com.example.uniride.presentation.common
 
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material3.Icon
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
+import com.example.uniride.R
 import com.example.uniride.presentation.theme.Dimens
+import com.example.uniride.presentation.theme.FieldShape
 import com.example.uniride.presentation.theme.UniRideTheme
 
-/** Inline error or confirmation banner shared across form screens (TalkBack polite live region). */
+/**
+ * Inline message of the forms and screens, as the info box of B3 in the guide: light violet with
+ * the info icon, or red with the error icon. TalkBack reads it as a polite live region.
+ */
 @Composable
 fun InlineFeedbackBanner(
     message: String,
     isError: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val containerColor = if (isError) {
-        MaterialTheme.colorScheme.errorContainer
-    } else {
-        MaterialTheme.colorScheme.secondaryContainer
-    }
-    val contentColor = if (isError) {
-        MaterialTheme.colorScheme.onErrorContainer
-    } else {
-        MaterialTheme.colorScheme.onSecondaryContainer
-    }
+    val colors = MaterialTheme.colorScheme
+    val containerColor = if (isError) colors.errorContainer else colors.primaryContainer
+    val contentColor = if (isError) colors.onErrorContainer else colors.onSurface
+    val iconColor = if (isError) colors.error else colors.primary
 
     Surface(
         color = containerColor,
         contentColor = contentColor,
-        shape = MaterialTheme.shapes.medium,
+        shape = FieldShape,
         modifier = modifier
             .fillMaxWidth()
-            .semantics { liveRegion = LiveRegionMode.Polite },
+            .semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite },
     ) {
-        Text(
-            text = message,
-            style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(Dimens.SpaceM),
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = Dimens.SpaceM),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top,
+        ) {
+            // The message says it all: the icon is decorative
+            Icon(
+                painter = painterResource(if (isError) R.drawable.ic_error_outline else R.drawable.ic_info),
+                contentDescription = null,
+                tint = iconColor,
+                modifier = Modifier.size(18.dp),
+            )
+            Text(text = message, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 

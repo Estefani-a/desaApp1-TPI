@@ -48,6 +48,7 @@ class AppViewModel @Inject constructor(
             session = if (isLoggedIn) SessionStatus.LOGGED_IN else SessionStatus.LOGGED_OUT,
             appMode = effectiveMode(chosenMode, modes),
             availableModes = modes,
+            userName = user?.profile?.fullName,
             pendingPush = push,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), AppUiState())
