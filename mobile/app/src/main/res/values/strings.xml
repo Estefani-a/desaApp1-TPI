@@ -316,10 +316,16 @@
     <string name="publish_campuses_empty_message">Probá de nuevo más tarde.</string>
 
     <!-- Inicio del conductor (RF02) -->
-    <string name="driver_home_trips_title">Mis viajes publicados</string>
-    <string name="driver_home_publish">Publicar un viaje</string>
-    <string name="driver_home_empty_title">Todavía no publicaste ningún viaje</string>
-    <string name="driver_home_empty_message">Publicá un trayecto y los estudiantes que van para tu lado podrán pedirte un asiento.</string>
+    <string name="driver_home_trips_title">Otros viajes publicados</string>
+    <string name="driver_home_publish">Publicar viaje</string>
+    <string name="driver_home_title">¿Publicás tu viaje?</string>
+    <string name="driver_home_empty_title">No tenés viajes publicados</string>
+    <string name="driver_home_empty_message">Publicá tu trayecto y compartí los gastos con compañeros verificados de UADE.</string>
+    <string name="driver_home_load_vehicle">Cargá tu vehículo</string>
+    <string name="driver_home_vehicle_name">%1$s %2$s · %3$s</string>
+    <string name="driver_home_vehicle_plate">%1$s · tu vehículo</string>
+    <string name="driver_home_edit_vehicle">Editar mi vehículo</string>
+    <string name="driver_home_illustration_description">Ilustración de un auto</string>
     <string name="driver_home_rejected_title">No pudimos publicar tu viaje</string>
     <string name="driver_home_rejected_trip">%1$s a las %2$s, hacia %3$s</string>
     <string name="driver_home_rejected_dismiss">Entendido</string>
@@ -413,9 +419,39 @@
     <string name="passenger_home_no_app">No hay una app para abrir esto en tu teléfono.</string>
 
     <!-- Panel del conductor C4 (RF04) -->
-    <string name="driver_panel_requests_title">Solicitudes</string>
-    <string name="driver_panel_empty_title">Todavía no hay solicitudes</string>
-    <string name="driver_panel_empty_message">Cuando alguien pida un asiento, va a aparecer acá.</string>
+    <string name="driver_panel_requests_count">Solicitudes pendientes (%1$d)</string>
+    <string name="driver_panel_confirmed_count">Confirmados (%1$d)</string>
+    <string name="driver_panel_empty_message">Todavía no hay solicitudes. Cuando alguien pida un lugar, aparece acá.</string>
+    <string name="driver_panel_full_note">No se reciben más solicitudes: el viaje está completo.</string>
+    <string name="driver_panel_seats_taken">%1$d de %2$d lugares ocupados</string>
+    <string name="driver_panel_arrival_price">Llega %1$s · %2$s</string>
+    <string name="driver_panel_price_per_seat">%1$s por asiento</string>
+    <string name="driver_panel_seat_occupied">Lugar ocupado</string>
+    <string name="driver_panel_seat_free">Lugar libre</string>
+    <string name="driver_panel_request_seats">· 1 lugar</string>
+    <string name="driver_panel_open_profile_description">Ver el perfil de %1$s</string>
+    <string name="driver_panel_trip_pending_title">Se publicará al recuperar la conexión</string>
+    <string name="driver_panel_trip_pending_message">Tu viaje quedó guardado en el teléfono. Las solicitudes aparecerán cuando se sincronice.</string>
+    <string name="driver_panel_profile_rating">Calificación</string>
+    <string name="driver_panel_profile_seats">Lugar pedido</string>
+    <string name="driver_panel_profile_no_rating">Sin calificar</string>
+    <string name="driver_panel_profile_dropoff">Baja en</string>
+    <string name="driver_panel_profile_pickup">Sube en</string>
+    <string name="driver_panel_profile_dropoff_value">%1$s (destino del viaje)</string>
+    <string name="driver_panel_profile_pickup_value">%1$s (origen del viaje)</string>
+    <string name="driver_panel_profile_phone_note">Su teléfono se comparte cuando aceptás la solicitud.</string>
+    <string name="driver_panel_reject_title">¿Rechazar a %1$s?</string>
+    <string name="driver_panel_reject_message">Le avisaremos que no pudo sumarse a este viaje. El lugar sigue disponible para otros.</string>
+    <string name="driver_panel_dialog_cancel">Cancelar</string>
+    <string name="driver_panel_finish">Finalizar viaje</string>
+    <string name="driver_panel_finish_confirm">Finalizar</string>
+    <string name="driver_panel_finish_title">¿Finalizar el viaje?</string>
+    <string name="driver_panel_finish_none">El viaje se cerrará y dejará de aparecer en tu inicio.</string>
+    <plurals name="driver_panel_finish_message">
+        <item quantity="one">Se cerrará para el pasajero confirmado.</item>
+        <item quantity="other">Se cerrará para los %d pasajeros.</item>
+    </plurals>
+    <string name="driver_panel_finished">Viaje finalizado</string>
     <string name="driver_panel_accept">Aceptar</string>
     <string name="driver_panel_reject">Rechazar</string>
     <string name="driver_panel_accept_description">Aceptar la solicitud de %1$s</string>

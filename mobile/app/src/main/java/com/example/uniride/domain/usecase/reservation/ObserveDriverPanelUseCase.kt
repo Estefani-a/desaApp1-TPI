@@ -4,6 +4,7 @@ import com.example.uniride.domain.model.Reservation
 import com.example.uniride.domain.model.ReservationRejection
 import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.model.Trip
+import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.repository.ReservationRepository
 import com.example.uniride.domain.repository.TripRepository
@@ -31,7 +32,25 @@ data class DriverPanel(
     /** Pending first, then accepted, then the rest; oldest first inside each group. */
     val requests: List<DriverRequest>,
     val hasStarted: Boolean,
-)
+    /** The trip was published on this phone and the server did not confirm it yet (C4a). */
+    val isTripPendingSync: Boolean = false,
+) {
+    /** Requests still waiting for an answer, or with the notice of an answer the server refused. */
+    val pendingRequests: List<DriverRequest>
+        get() = requests.filter { it.reservation.canBeAnswered || (it.rejection != null && !it.reservation.isActive) }
+
+    /**
+     * The driver can finish the trip (C6, C7): it is open or full, the server already has it, and
+     * it is full or it already left (otherwise there is still time to get passengers).
+     */
+    val canBeFinished: Boolean
+        get() = (trip.status == TripStatus.ABIERTO || trip.status == TripStatus.COMPLETO) &&
+            !isTripPendingSync && (trip.availableSeats == 0 || hasStarted)
+
+    /** Passengers that travel on the trip (accepted). Only these show their phone (RNF07). */
+    val confirmed: List<DriverRequest>
+        get() = requests.filter { it.reservation.status == ReservationStatus.ACEPTADA }
+}
 
 /**
  * The requests of a trip the user drives (RF04, C4), from the phone. `null` if the trip is not
@@ -48,7 +67,8 @@ class ObserveDriverPanelUseCase @Inject constructor(
             reservationRepository.observeTripReservations(tripId),
             reservationRepository.observePendingReservationIds(),
             reservationRepository.observeRejections(),
-        ) { trip, reservations, pending, rejections ->
+            tripRepository.observePendingTripIds(),
+        ) { trip, reservations, pending, rejections, pendingTrips ->
             trip ?: return@combine null
             DriverPanel(
                 trip = trip,
@@ -56,6 +76,7 @@ class ObserveDriverPanelUseCase @Inject constructor(
                     .sortedWith(compareBy({ ORDER.indexOf(it.status) }, { it.reservedAt }))
                     .map { DriverRequest(it, it.id in pending, rejections[it.id]) },
                 hasStarted = trip.schedule.hasDepartedAt(LocalDateTime.now(clock)),
+                isTripPendingSync = trip.id in pendingTrips,
             )
         }.distinctUntilChanged()
 

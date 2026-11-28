@@ -5,6 +5,8 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.example.uniride.domain.model.AppMode
 import com.example.uniride.presentation.detail.TripDetailRoute
+import com.example.uniride.presentation.navigation.TopLevelDestination
+import com.example.uniride.presentation.navigation.navigateToTab
 import com.example.uniride.presentation.publish.PublishTripRoute
 import com.example.uniride.presentation.reservations.DriverPanelRoute
 import com.example.uniride.presentation.reservations.MyTripRoute
@@ -34,6 +36,7 @@ fun NavGraphBuilder.homeGraph(
                     is HomeAction.OpenMyTrip -> navController.navigate(MyTripRoute(action.tripId))
                     is HomeAction.OpenTrip -> navController.navigate(TripDetailRoute(action.tripId))
                     HomeAction.PublishTrip -> navController.navigate(PublishTripRoute)
+                    HomeAction.EditVehicle -> navController.navigateToTab(TopLevelDestination.PROFILE)
                     is HomeAction.OpenDriverPanel -> navController.navigate(DriverPanelRoute(action.tripId))
                 }
             },

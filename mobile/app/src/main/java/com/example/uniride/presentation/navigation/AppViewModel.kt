@@ -46,7 +46,7 @@ class AppViewModel @Inject constructor(
         val modes = availableModes(user?.profile)
         AppUiState(
             session = if (isLoggedIn) SessionStatus.LOGGED_IN else SessionStatus.LOGGED_OUT,
-            appMode = effectiveMode(chosenMode, modes),
+            appMode = effectiveMode(chosenMode ?: startMode(user?.profile), modes),
             availableModes = modes,
             userName = user?.profile?.fullName,
             pendingPush = push,

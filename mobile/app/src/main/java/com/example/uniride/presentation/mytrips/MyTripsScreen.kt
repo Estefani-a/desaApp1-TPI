@@ -209,7 +209,7 @@ private fun MyTripsTabs(selected: MyTripsTab, onSelect: (MyTripsTab) -> Unit) {
 
 /** One trip: "Hoy · 22:15", "Sede Monserrat → Caballito" (with the seats, for the driver) and the state. */
 @Composable
-private fun MyTripRow(entry: MyTripsEntry, campusName: String?, onClick: () -> Unit) {
+internal fun MyTripRow(entry: MyTripsEntry, campusName: String?, onClick: () -> Unit) {
     val trip = entry.trip
     val time = formatTime(trip.schedule.departureTime)
     val campus = campusName ?: trip.campus.value

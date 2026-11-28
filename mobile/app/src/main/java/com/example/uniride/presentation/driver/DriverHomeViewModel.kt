@@ -7,12 +7,15 @@ import com.example.uniride.core.result.DataError
 import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
+import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
 import com.example.uniride.domain.usecase.trip.DismissTripRejectionUseCase
 import com.example.uniride.domain.usecase.trip.ObservePendingTripIdsUseCase
 import com.example.uniride.domain.usecase.trip.ObserveRejectedTripsUseCase
 import com.example.uniride.domain.usecase.trip.ObserveUpcomingDriverTripsUseCase
 import com.example.uniride.domain.usecase.trip.RefreshMyTripsUseCase
 import com.example.uniride.presentation.common.ContentState
+import com.example.uniride.presentation.common.Greeting
+import com.example.uniride.presentation.common.firstNameOf
 import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,12 +29,15 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalTime
 import javax.inject.Inject
 
 /**
- * C1 Inicio del conductor (RF02). The list always comes from the data saved on the phone, so a
- * trip published offline shows up right away, marked as pending. The server is only asked for
- * news (on open and when the connection comes back); if that fails the saved data stays.
+ * Inicio del conductor (RF02, RF04): C1 or, with a published trip, C4/C6. The list always comes
+ * from the data saved on the phone, so a trip published offline shows up right away, marked as
+ * pending. The server is only asked for news (on open and when the connection comes back); if
+ * that fails the saved data stays. The first trip of the list is the one the panel shows.
  */
 @HiltViewModel
 class DriverHomeViewModel @Inject constructor(
@@ -39,6 +45,8 @@ class DriverHomeViewModel @Inject constructor(
     observeRejectedTrips: ObserveRejectedTripsUseCase,
     observePendingTripIds: ObservePendingTripIdsUseCase,
     observeCampuses: ObserveCampusesUseCase,
+    observeCurrentUser: ObserveCurrentUserUseCase,
+    private val clock: Clock,
     private val observeConnectivity: ObserveConnectivityUseCase,
     private val refreshMyTrips: RefreshMyTripsUseCase,
     private val dismissTripRejection: DismissTripRejectionUseCase,
@@ -68,8 +76,15 @@ class DriverHomeViewModel @Inject constructor(
         saved,
         observeConnectivity(),
         refresh,
-    ) { content, isOnline, refreshStatus ->
-        DriverHomeUiState(content = contentFor(content, refreshStatus), isOffline = !isOnline)
+        observeCurrentUser(),
+    ) { content, isOnline, refreshStatus, user ->
+        DriverHomeUiState(
+            content = contentFor(content, refreshStatus),
+            isOffline = !isOnline,
+            greeting = Greeting.of(LocalTime.now(clock)),
+            firstName = firstNameOf(user?.profile?.fullName),
+            vehicle = user?.profile?.vehicle,
+        )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DriverHomeUiState())
 
     init {
@@ -81,6 +96,7 @@ class DriverHomeViewModel @Inject constructor(
         when (action) {
             DriverHomeAction.Refresh -> refresh()
             DriverHomeAction.PublishTrip -> send(DriverHomeEffect.NavigateToPublish)
+            DriverHomeAction.EditVehicle -> send(DriverHomeEffect.NavigateToVehicle)
             is DriverHomeAction.OpenTrip -> send(DriverHomeEffect.NavigateToPanel(action.tripId))
             is DriverHomeAction.DismissRejection -> viewModelScope.launch {
                 dismissTripRejection(TripId(action.tripId))

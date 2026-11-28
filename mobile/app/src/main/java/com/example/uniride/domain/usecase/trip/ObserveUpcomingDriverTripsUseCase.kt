@@ -10,8 +10,10 @@ import java.time.LocalDateTime
 import javax.inject.Inject
 
 /**
- * Trips the user drives that are still ahead (RF02, C1): `ABIERTO` or `COMPLETO` and not departed,
- * soonest first. Read from the phone, so it works offline and includes the ones not synced yet.
+ * Trips the user drives that are still current (RF02, C1/C4): `ABIERTO` or `COMPLETO`, soonest
+ * first. A trip that already left is kept only if it left today and was not finished, so the
+ * driver can still finish it from the Inicio; older ones are hidden. Read from the phone, so it
+ * works offline and includes the ones not synced yet.
  */
 class ObserveUpcomingDriverTripsUseCase @Inject constructor(
     private val tripRepository: TripRepository,
@@ -21,7 +23,7 @@ class ObserveUpcomingDriverTripsUseCase @Inject constructor(
         tripRepository.observeMyPublishedTrips().map { trips ->
             val now = LocalDateTime.now(clock)
             trips
-                .filter { it.status in UPCOMING && !it.schedule.hasDepartedAt(now) }
+                .filter { it.status in UPCOMING && (!it.schedule.hasDepartedAt(now) || it.schedule.departureDate == now.toLocalDate()) }
                 .sortedWith(compareBy({ it.schedule.departureDate }, { it.schedule.departureTime }))
         }
 

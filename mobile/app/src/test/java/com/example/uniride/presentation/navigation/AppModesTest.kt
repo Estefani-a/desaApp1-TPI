@@ -25,8 +25,9 @@ class AppModesTest {
     }
 
     @Test
-    fun `el conductor con vehiculo solo es conductor`() {
-        assertEquals(setOf(AppMode.CONDUCTOR), availableModes(profile(PreferredMode.CONDUCTOR, vehicle)))
+    fun `el conductor con vehiculo tambien puede ir como pasajero`() {
+        // Bug de sperez: con preferredMode CONDUCTOR el selector no aparecia y no podia volver a Pasajero
+        assertEquals(AppMode.entries.toSet(), availableModes(profile(PreferredMode.CONDUCTOR, vehicle)))
     }
 
     @Test

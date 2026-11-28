@@ -22,6 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
 
@@ -104,10 +105,29 @@ class AppViewModelTest {
     }
 
     @Test
-    fun `un conductor con vehiculo arranca como conductor`() = runTest(mainDispatcherRule.testDispatcher) {
+    fun `un conductor con vehiculo que nunca eligio arranca como conductor`() = runTest(mainDispatcherRule.testDispatcher) {
         profiles.currentUser.value = user(PreferredMode.CONDUCTOR, withVehicle = true)
 
         assertEquals(AppMode.CONDUCTOR, viewModel().uiState.value.appMode)
+    }
+
+    @Test
+    fun `un conductor que eligio pasajero se queda como pasajero`() = runTest(mainDispatcherRule.testDispatcher) {
+        profiles.currentUser.value = user(PreferredMode.CONDUCTOR, withVehicle = true)
+        appModes.setAppMode(AppMode.PASAJERO)
+
+        assertEquals(AppMode.PASAJERO, viewModel().uiState.value.appMode)
+    }
+
+    @Test
+    fun `un conductor con vehiculo ve el selector y puede volver a pasajero`() = runTest(mainDispatcherRule.testDispatcher) {
+        profiles.currentUser.value = user(PreferredMode.CONDUCTOR, withVehicle = true)
+        val viewModel = viewModel()
+        assertEquals(AppMode.entries.toSet(), viewModel.uiState.value.availableModes)
+
+        viewModel.onAction(AppAction.ChangeMode(AppMode.PASAJERO))
+
+        assertEquals(AppMode.PASAJERO, viewModel.uiState.value.appMode)
     }
 
     @Test
@@ -172,7 +192,8 @@ class AppViewModelTest {
         viewModel.onAction(AppAction.OpenFromPush(DRIVER_PANEL))
 
         assertEquals(DRIVER_PANEL, viewModel.uiState.value.pendingPush)
-        assertEquals(AppMode.PASAJERO, appModes.observeAppMode().first())
+        // The mode was not changed: nothing was saved
+        assertNull(appModes.observeAppMode().first())
     }
 
     @Test

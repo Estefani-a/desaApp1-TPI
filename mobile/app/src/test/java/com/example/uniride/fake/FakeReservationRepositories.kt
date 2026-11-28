@@ -70,11 +70,20 @@ class FakeReservationRepository(
         return AppResult.Success(id)
     }
 
-    override suspend fun accept(tripId: TripId, reservationId: ReservationId): AppResult<Unit> = record("accept", reservationId)
+    /** Like the real one: the answer is saved on the phone, pending until the sync sends it. */
+    override suspend fun accept(tripId: TripId, reservationId: ReservationId): AppResult<Unit> =
+        answer("accept", reservationId, ReservationStatus.ACEPTADA)
 
-    override suspend fun reject(tripId: TripId, reservationId: ReservationId): AppResult<Unit> = record("reject", reservationId)
+    override suspend fun reject(tripId: TripId, reservationId: ReservationId): AppResult<Unit> =
+        answer("reject", reservationId, ReservationStatus.RECHAZADA)
 
     override suspend fun cancel(tripId: TripId, reservationId: ReservationId): AppResult<Unit> = record("cancel", reservationId)
+
+    private fun answer(action: String, reservationId: ReservationId, status: ReservationStatus): AppResult<Unit> {
+        reservations.value = reservations.value.map { if (it.id == reservationId) it.copy(status = status) else it }
+        pendingIds.value = pendingIds.value + reservationId
+        return record(action, reservationId)
+    }
 
     private fun record(action: String, reservationId: ReservationId): AppResult<Unit> {
         calls += "$action:${reservationId.value}"

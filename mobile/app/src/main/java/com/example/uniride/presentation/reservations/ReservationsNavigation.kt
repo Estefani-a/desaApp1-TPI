@@ -3,6 +3,7 @@ package com.example.uniride.presentation.reservations
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
+import androidx.navigation.toRoute
 import com.example.uniride.presentation.detail.TripDetailRoute
 import com.example.uniride.presentation.mytrip.MyTripRoute as MyTripScreenRoute
 import com.example.uniride.presentation.navigation.navigateToHome
@@ -24,8 +25,9 @@ fun NavGraphBuilder.reservationsGraph(navController: NavController) {
             onGoHome = { navController.navigateToHome() },
         )
     }
-    composable<DriverPanelRoute> {
+    composable<DriverPanelRoute> { entry ->
         DriverPanelRoute(
+            tripId = entry.toRoute<DriverPanelRoute>().tripId,
             onBack = { navController.popBackStack() },
             onOpenTrip = { tripId -> navController.navigate(TripDetailRoute(tripId)) },
         )
