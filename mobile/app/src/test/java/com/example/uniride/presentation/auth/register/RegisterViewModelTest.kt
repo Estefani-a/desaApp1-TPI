@@ -10,6 +10,7 @@ import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCas
 import com.example.uniride.fake.FakeAccountRepository
 import com.example.uniride.fake.FakeNetworkMonitor
 import com.example.uniride.fake.MainDispatcherRule
+import com.example.uniride.presentation.auth.components.PasswordRequirement
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope

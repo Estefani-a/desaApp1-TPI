@@ -7,6 +7,8 @@ import com.example.uniride.domain.validation.EmailValidator
 import com.example.uniride.domain.validation.PasswordPolicy
 import com.example.uniride.domain.validation.PasswordValidationError
 import com.example.uniride.domain.validation.PasswordValidationResult
+import com.example.uniride.presentation.auth.components.PasswordRequirement
+import com.example.uniride.presentation.auth.components.metPasswordRequirements
 import com.example.uniride.presentation.common.ProfileForm
 
 /**
@@ -14,16 +16,6 @@ import com.example.uniride.presentation.common.ProfileForm
  * (profile). Going back from [PROFILE] returns to [ACCOUNT] with everything that was typed.
  */
 enum class RegisterStep { ACCOUNT, PROFILE }
-
-/**
- * One line of the live checklist of A3. The rules are the ones of [PasswordPolicy] (the backend
- * asks for the same), not the "una mayúscula" of the mockup.
- */
-enum class PasswordRequirement(val violatedBy: PasswordValidationError) {
-    MIN_LENGTH(PasswordValidationError.TOO_SHORT),
-    LETTER(PasswordValidationError.MISSING_LETTER),
-    DIGIT(PasswordValidationError.MISSING_DIGIT),
-}
 
 data class RegisterUiState(
     val step: RegisterStep = RegisterStep.ACCOUNT,
@@ -50,11 +42,7 @@ data class RegisterUiState(
 
     /** Requirements of the password that are met right now, for the checklist of A3. */
     val metPasswordRequirements: Set<PasswordRequirement>
-        get() {
-            val errors = passwordErrors
-            if (PasswordValidationError.BLANK in errors) return emptySet()
-            return PasswordRequirement.entries.filterNot { it.violatedBy in errors }.toSet()
-        }
+        get() = metPasswordRequirements(password)
 
     val isEmailValid: Boolean
         get() = EmailValidator.validate(email) == EmailValidationResult.Valid

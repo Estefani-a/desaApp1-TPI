@@ -49,6 +49,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.uniride.R
 import com.example.uniride.domain.model.PreferredMode
+import com.example.uniride.presentation.auth.components.PasswordChecklist
 import com.example.uniride.presentation.auth.components.PasswordTextField
 import com.example.uniride.presentation.auth.components.onFocusLost
 import com.example.uniride.presentation.common.InlineFeedbackBanner
@@ -261,47 +262,6 @@ private fun AccountStep(state: RegisterUiState, onAction: (RegisterAction) -> Un
         modifier = Modifier.onFocusLost { onAction(RegisterAction.ConfirmPasswordFocusLost) },
     )
 }
-
-/** Live checklist of A3 with the real rules of PasswordPolicy (8 characters, a letter, a number). */
-@Composable
-private fun PasswordChecklist(met: Set<PasswordRequirement>) {
-    Column(
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
-    ) {
-        PasswordRequirement.entries.forEach { requirement ->
-            val isMet = requirement in met
-            val state = stringResource(
-                if (isMet) R.string.auth_register_password_rule_met else R.string.auth_register_password_rule_pending,
-            )
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
-                modifier = Modifier.semantics(mergeDescendants = true) { stateDescription = state },
-            ) {
-                Icon(
-                    painter = painterResource(if (isMet) R.drawable.ic_check else R.drawable.ic_circle),
-                    contentDescription = null,
-                    tint = if (isMet) MaterialTheme.extendedColors.success else MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.size(Dimens.IconSmall),
-                )
-                Text(
-                    text = stringResource(requirement.labelRes),
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = if (isMet) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (isMet) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-    }
-}
-
-private val PasswordRequirement.labelRes: Int
-    get() = when (this) {
-        PasswordRequirement.MIN_LENGTH -> R.string.auth_register_password_rule_length
-        PasswordRequirement.LETTER -> R.string.auth_register_password_rule_letter
-        PasswordRequirement.DIGIT -> R.string.auth_register_password_rule_digit
-    }
 
 @Composable
 private fun ProfileStep(state: RegisterUiState, onAction: (RegisterAction) -> Unit) {

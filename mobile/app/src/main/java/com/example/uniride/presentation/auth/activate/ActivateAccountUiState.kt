@@ -8,6 +8,9 @@ data class ActivateAccountUiState(
 
 sealed interface ActivateAccountAction {
     data object Retry : ActivateAccountAction
+
+    /** "Ingresar" of A6: the activation already started the session, so it goes to the main area. */
+    data object Enter : ActivateAccountAction
 }
 
 sealed interface ActivateAccountEffect {

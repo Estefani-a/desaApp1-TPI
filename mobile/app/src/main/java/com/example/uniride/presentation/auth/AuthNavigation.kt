@@ -27,19 +27,22 @@ data object LoginRoute
 @Serializable
 data object RegisterRoute
 
-/** A4 Revisá tu correo after registering or when resending activation (CONVENCIONES §7.6). */
+/**
+ * A5 Verificá tu correo after registering or when resending activation (CONVENCIONES §7.6).
+ * With [resendOnOpen] (from A2d) the screen sends the activation mail again as soon as it opens.
+ */
 @Serializable
-data class CheckEmailRoute(val email: String = "")
+data class CheckEmailRoute(val email: String = "", val resendOnOpen: Boolean = false)
 
-/** A6 Recuperar contraseña: asks for the email to send the reset link. */
+/** A7 Recuperar contraseña (and A8, the same destination once the mail is sent): asks for the email. */
 @Serializable
 data object ForgotPasswordRoute
 
-/** A7 Nueva contraseña. Opened from the reset link of the email, which brings [resetCode] (docs/API.md §8). */
+/** A9 Nueva contraseña. Opened from the reset link of the email, which brings [resetCode] (docs/API.md §8). */
 @Serializable
 data class ResetPasswordRoute(val resetCode: String)
 
-/** A5 Activar cuenta. Opened from the activation link of the email, which brings [activationCode] (docs/API.md §8). */
+/** A6 Cuenta activada. Opened from the activation link of the email, which brings [activationCode] (docs/API.md §8). */
 @Serializable
 data class ActivateAccountRoute(val activationCode: String)
 
@@ -73,7 +76,8 @@ fun NavGraphBuilder.authGraph(
             loginContent(
                 { navController.navigate(ForgotPasswordRoute) },
                 { navController.navigate(RegisterRoute) },
-                { email -> navController.navigate(CheckEmailRoute(email = email)) },
+                // A2d: "Reenviar enlace" opens A5 and sends the mail again
+                { email -> navController.navigate(CheckEmailRoute(email = email, resendOnOpen = true)) },
                 { navController.navigateToMain() },
             )
         }
@@ -109,7 +113,14 @@ fun NavGraphBuilder.authGraph(
         composable<ForgotPasswordRoute> {
             ForgotPasswordScreenRoute(
                 onBack = { navController.popBackStack() },
-                onBackToLogin = { navController.popBackStack() },
+                onBackToLogin = {
+                    if (!navController.popBackStack<LoginRoute>(inclusive = false)) {
+                        navController.navigate(LoginRoute) {
+                            popUpTo<ForgotPasswordRoute> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                },
             )
         }
         composable<ResetPasswordRoute>(
@@ -121,6 +132,12 @@ fun NavGraphBuilder.authGraph(
                 onGoToLogin = {
                     navController.navigate(LoginRoute) {
                         popUpTo<LoginRoute> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onRequestNewLink = {
+                    navController.navigate(ForgotPasswordRoute) {
+                        popUpTo<ResetPasswordRoute> { inclusive = true }
                         launchSingleTop = true
                     }
                 },

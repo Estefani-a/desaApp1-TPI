@@ -25,6 +25,7 @@ class FakeAccountRepository : AccountRepository {
     var lastActivatedCode: String? = null
     var activateCalls: Int = 0
     var lastResendEmail: String? = null
+    var resendCalls: Int = 0
 
     var registerOutcome: RegisterOutcome = RegisterOutcome.Registered
     var activateOutcome: ActivateOutcome = ActivateOutcome.Activated(sampleUser())
@@ -44,6 +45,7 @@ class FakeAccountRepository : AccountRepository {
 
     override suspend fun resendActivation(email: String): AppResult<Unit> {
         lastResendEmail = email
+        resendCalls++
         return resendResult
     }
 }
@@ -74,6 +76,7 @@ class FakeSessionRepository(
 
 class FakePasswordRecoveryRepository : PasswordRecoveryRepository {
     var lastResetEmail: String? = null
+    var requestCalls: Int = 0
     var lastConfirmCode: String? = null
     var lastNewPassword: String? = null
     var requestResult: AppResult<Unit> = AppResult.Success(Unit)
@@ -81,6 +84,7 @@ class FakePasswordRecoveryRepository : PasswordRecoveryRepository {
 
     override suspend fun requestReset(email: String): AppResult<Unit> {
         lastResetEmail = email
+        requestCalls++
         return requestResult
     }
 

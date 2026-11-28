@@ -22,7 +22,7 @@ class ActivateAccountViewModelTest {
     val mainDispatcherRule = MainDispatcherRule()
 
     @Test
-    fun `activa automaticamente con el codigo del deep link, muestra Success y navega al inicio`() = runTest {
+    fun `activa automaticamente con el codigo del deep link y muestra Success sin navegar solo`() = runTest {
         val accountRepo = FakeAccountRepository()
         val vm = ActivateAccountViewModel(
             savedStateHandle = SavedStateHandle(
@@ -32,9 +32,12 @@ class ActivateAccountViewModelTest {
         )
 
         vm.effects.test {
-            assertEquals(ActivateAccountEffect.NavigateToMain, awaitItem())
             assertEquals("token-activacion-1", accountRepo.lastActivatedCode)
             assertEquals(ContentState.Success(Unit), vm.uiState.value.content)
+            expectNoEvents()
+
+            vm.onAction(ActivateAccountAction.Enter)
+            assertEquals(ActivateAccountEffect.NavigateToMain, awaitItem())
         }
     }
 
@@ -81,8 +84,10 @@ class ActivateAccountViewModelTest {
 
         vm.effects.test {
             vm.onAction(ActivateAccountAction.Retry)
-            assertEquals(ActivateAccountEffect.NavigateToMain, awaitItem())
             assertEquals(1, accountRepo.activateCalls)
+            assertEquals(ContentState.Success(Unit), vm.uiState.value.content)
+            vm.onAction(ActivateAccountAction.Enter)
+            assertEquals(ActivateAccountEffect.NavigateToMain, awaitItem())
         }
     }
 
@@ -141,6 +146,8 @@ class ActivateAccountViewModelTest {
         accountRepo.activateOutcome = ActivateOutcome.Activated(sampleUser())
         vm.effects.test {
             vm.onAction(ActivateAccountAction.Retry)
+            assertEquals(ContentState.Success(Unit), vm.uiState.value.content)
+            vm.onAction(ActivateAccountAction.Enter)
             assertEquals(ActivateAccountEffect.NavigateToMain, awaitItem())
         }
     }

@@ -38,6 +38,7 @@ import com.example.uniride.presentation.theme.UniRideTheme
  * with a border) on the left, the title centered in Title/M and, on the right, the [actions] or
  * a space of the same width so the title stays centered.
  *
+ * @param navigationIconRes icon of the left button: the arrow, or the X of A9 (a flow that is closed)
  * @param windowInsets `WindowInsets(0)` inside the shell of the bottom bar, which already leaves
  * the space of the status bar
  */
@@ -46,6 +47,8 @@ fun UniRideTopBar(
     title: String,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
+    @DrawableRes navigationIconRes: Int = R.drawable.ic_arrow_back,
+    navigationDescription: String = stringResource(R.string.common_back),
     actions: @Composable RowScope.() -> Unit = {},
     windowInsets: WindowInsets = WindowInsets.statusBars,
 ) {
@@ -60,8 +63,8 @@ fun UniRideTopBar(
         Box(modifier = Modifier.widthIn(min = Dimens.MinTouchTarget)) {
             if (onBack != null) {
                 CircleIconButton(
-                    iconRes = R.drawable.ic_arrow_back,
-                    contentDescription = stringResource(R.string.common_back),
+                    iconRes = navigationIconRes,
+                    contentDescription = navigationDescription,
                     onClick = onBack,
                 )
             }
