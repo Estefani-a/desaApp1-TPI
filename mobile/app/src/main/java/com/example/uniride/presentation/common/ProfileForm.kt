@@ -22,7 +22,7 @@ fun ProfileValidationError.messageRes(): Int = when (this) {
 }
 
 /**
- * Editable profile and optional vehicle form state shared between Register (A3) and Profile (D1)
+ * Editable profile and optional vehicle form state shared between Register (A4) and Profile (D2)
  * so field normalization, [Profile] conversion and [ProfileValidationError] mapping live in one place.
  */
 data class ProfileForm(
@@ -60,6 +60,10 @@ data class ProfileForm(
             null
         },
     )
+
+    /** Whether the user typed something in any field of the vehicle. */
+    fun hasAnyVehicleField(): Boolean =
+        listOf(vehicleBrand, vehicleModel, vehicleColor, vehiclePlate).any { it.isNotBlank() }
 
     fun withPreferredMode(mode: PreferredMode): ProfileForm = copy(
         preferredMode = mode,

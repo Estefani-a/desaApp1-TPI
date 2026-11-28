@@ -37,6 +37,8 @@ import com.example.uniride.presentation.theme.UniRideTheme
  *
  * @param anyLabel when not `null`, the list starts with this option, which selects `null` (for
  * filters: "Todas las sedes"). Forms that require a value leave it `null`.
+ * @param placeholder gray text while nothing is chosen (only when [anyLabel] is `null`)
+ * @param supportingText gray help line under the field, as "La ven tus compañeros de viaje" (A4)
  * @param optionLabel text of each option; it is composable so it can read strings.xml
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,14 +52,17 @@ fun <T> SelectorField(
     modifier: Modifier = Modifier,
     anyLabel: String? = null,
     error: String? = null,
+    supportingText: String? = null,
+    placeholder: String? = null,
     enabled: Boolean = true,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val selectedText = when {
         selected != null -> optionLabel(selected)
         anyLabel != null -> anyLabel
-        else -> ""
+        else -> placeholder.orEmpty()
     }
+    val showsPlaceholder = selected == null && anyLabel == null
 
     ExposedDropdownMenuBox(
         expanded = expanded,
@@ -91,13 +96,17 @@ fun <T> SelectorField(
                 Text(
                     text = selectedText,
                     style = MaterialTheme.typography.bodyLarge,
-                    color = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = when {
+                        showsPlaceholder -> MaterialTheme.colorScheme.outline
+                        enabled -> MaterialTheme.colorScheme.onSurface
+                        else -> MaterialTheme.colorScheme.onSurfaceVariant
+                    },
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
                 )
             }
-            FieldSupportingLine(error = error, validMessage = null, supportingText = null)
+            FieldSupportingLine(error = error, validMessage = null, supportingText = supportingText)
         }
         ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             if (anyLabel != null) {

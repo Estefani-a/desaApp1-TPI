@@ -23,7 +23,7 @@ data object AuthGraphRoute
 @Serializable
 data object LoginRoute
 
-/** A3 Registro. */
+/** A3 Registro (datos de acceso) and A4 (perfil): one destination, the step lives in RegisterUiState. */
 @Serializable
 data object RegisterRoute
 

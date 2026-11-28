@@ -31,12 +31,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
@@ -47,11 +43,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.uniride.R
 import com.example.uniride.presentation.auth.components.PasswordTextField
+import com.example.uniride.presentation.auth.components.onFocusLost
 import com.example.uniride.presentation.common.InlineFeedbackBanner
 import com.example.uniride.presentation.common.LabeledTextField
 import com.example.uniride.presentation.common.PrimaryButton
@@ -310,26 +305,6 @@ private fun EmailField(state: LoginUiState, onAction: (LoginAction) -> Unit) {
         ),
         modifier = Modifier.onFocusLost { onAction(LoginAction.EmailFocusLost) },
     )
-}
-
-/**
- * Calls [onLost] when the field loses the focus while the user is on the screen (A2b: validation on
- * leaving each field). It ignores the first composition, which is unfocused, and the loss caused by
- * leaving the screen (for example "¿Olvidaste tu contraseña?" from an empty password): then the
- * destination is no longer resumed.
- */
-@Composable
-private fun Modifier.onFocusLost(onLost: () -> Unit): Modifier {
-    val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var hadFocus by remember { mutableStateOf(false) }
-    return onFocusChanged { focus ->
-        if (focus.isFocused) {
-            hadFocus = true
-        } else if (hadFocus) {
-            hadFocus = false
-            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onLost()
-        }
-    }
 }
 
 @Composable

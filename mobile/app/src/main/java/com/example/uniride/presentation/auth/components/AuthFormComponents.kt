@@ -8,16 +8,20 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.uniride.R
 import com.example.uniride.domain.validation.EmailValidationError
 import com.example.uniride.domain.validation.PasswordValidationError
@@ -90,4 +94,24 @@ fun PasswordTextField(
         },
         modifier = modifier,
     )
+}
+
+/**
+ * Calls [onLost] when the field loses the focus while the user is on the screen (A2b and A3: validation on
+ * leaving each field). It ignores the first composition, which is unfocused, and the loss caused by
+ * leaving the screen (for example "¿Olvidaste tu contraseña?" from an empty password): then the
+ * destination is no longer resumed.
+ */
+@Composable
+internal fun Modifier.onFocusLost(onLost: () -> Unit): Modifier {
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    var hadFocus by remember { mutableStateOf(false) }
+    return onFocusChanged { focus ->
+        if (focus.isFocused) {
+            hadFocus = true
+        } else if (hadFocus) {
+            hadFocus = false
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) onLost()
+        }
+    }
 }

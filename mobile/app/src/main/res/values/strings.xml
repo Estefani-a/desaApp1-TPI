@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="app_name">UniRide</string>
 
     <!-- Comunes (N3): los usan todas las pantallas a través de presentation/common -->
@@ -88,13 +88,49 @@
     <string name="auth_login_resend_activation">Reenviar enlace</string>
     <string name="auth_login_no_connection">Necesitás conexión para iniciar sesión.</string>
     <string name="auth_register_title">Crear cuenta</string>
-    <string name="auth_register_subtitle">Solo necesitás tu correo @uade.edu.ar para sumarte.</string>
+    <string name="auth_register_step">Paso %1$d de %2$d</string>
+    <string name="auth_register_continue">Continuar</string>
+    <string name="auth_register_email_hint">Te vamos a enviar un enlace para activar la cuenta.</string>
+    <string name="auth_register_email_exists_action">Ingresar</string>
+    <string name="auth_register_no_connection">Necesitás conexión para crear la cuenta.</string>
+    <string name="auth_field_repeat_password_label">Repetir contraseña</string>
+    <string name="auth_register_password_rule_length">Mínimo 8 caracteres</string>
+    <string name="auth_register_password_rule_letter">Al menos una letra</string>
+    <string name="auth_register_password_rule_digit">Al menos un número</string>
+    <string name="auth_register_password_rule_met">Cumplido</string>
+    <string name="auth_register_password_rule_pending">Pendiente</string>
+    <!-- Ejemplo de número argentino: el guion es parte del formato, no un rango -->
+    <string name="auth_register_phone_placeholder" tools:ignore="TypographyDashes">11 5555-1234</string>
+    <string name="auth_register_career_placeholder">Elegí tu carrera</string>
+    <string name="auth_register_error_career_select">Elegí tu carrera.</string>
+    <string name="auth_register_career_supporting">La ven tus compañeros de viaje.</string>
+    <string name="auth_register_mode_title">¿Cómo pensás usar la app?</string>
+    <string name="auth_register_mode_supporting">Es solo una preferencia: podés cambiar de modo cuando quieras desde el inicio.</string>
+    <string name="auth_register_vehicle_title">Tu vehículo</string>
+    <string name="auth_register_vehicle_title_optional">Tu vehículo (opcional)</string>
+    <string name="auth_register_terms">Acepto los términos y condiciones de uso</string>
+    <string name="auth_register_terms_required">Para crear la cuenta tenés que aceptar los términos y condiciones.</string>
+    <string-array name="auth_register_careers">
+        <item>Abogacía</item>
+        <item>Arquitectura</item>
+        <item>Contador Público</item>
+        <item>Ingeniería en Informática</item>
+        <item>Ingeniería Industrial</item>
+        <item>Ingeniería en Alimentos</item>
+        <item>Licenciatura en Administración de Empresas</item>
+        <item>Licenciatura en Comercio Internacional</item>
+        <item>Licenciatura en Diseño Gráfico</item>
+        <item>Licenciatura en Economía</item>
+        <item>Licenciatura en Gestión de Tecnología de la Información</item>
+        <item>Licenciatura en Marketing</item>
+        <item>Licenciatura en Psicología</item>
+        <item>Licenciatura en Relaciones Internacionales</item>
+        <item>Otra carrera</item>
+    </string-array>
     <string name="auth_register_submit">Crear cuenta</string>
-    <string name="auth_register_has_account">¿Ya tenés cuenta? Iniciá sesión</string>
-    <string name="auth_register_email_exists">Ya existe una cuenta registrada con ese correo.</string>
+    <string name="auth_register_email_exists">Ya existe una cuenta con este correo.</string>
     <string name="auth_field_email_label">Correo institucional</string>
     <string name="auth_field_email_placeholder">nombre@uade.edu.ar</string>
-    <string name="auth_field_email_supporting">Solo se permiten correos @uade.edu.ar</string>
     <string name="auth_field_password_label">Contraseña</string>
     <string name="auth_field_password_placeholder">Contraseña</string>
     <string name="auth_field_password_supporting">Mínimo 8 caracteres, al menos una letra y un número</string>

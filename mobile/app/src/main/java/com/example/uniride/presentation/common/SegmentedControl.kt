@@ -1,5 +1,10 @@
 package com.example.uniride.presentation.common
 
+import com.example.uniride.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,6 +43,7 @@ enum class SegmentedStyle { FULL_WIDTH, COMPACT }
  * Each option is a radio button for TalkBack, at least 48 dp high.
  *
  * @param description what the group chooses, read by TalkBack ("Modo de uso")
+ * @param showSelectedCheck draws a check before the chosen option, as the mode of A4
  */
 @Composable
 fun <T> SegmentedControl(
@@ -48,6 +54,7 @@ fun <T> SegmentedControl(
     modifier: Modifier = Modifier,
     style: SegmentedStyle = SegmentedStyle.FULL_WIDTH,
     description: String? = null,
+    showSelectedCheck: Boolean = false,
 ) {
     val outerShape: Shape = if (style == SegmentedStyle.COMPACT) PillShape else FieldShape
     val innerShape: Shape = if (style == SegmentedStyle.COMPACT) PillShape else MaterialTheme.shapes.small
@@ -79,13 +86,26 @@ fun <T> SegmentedControl(
                         contentAlignment = Alignment.Center,
                         modifier = Modifier.padding(horizontal = if (style == SegmentedStyle.COMPACT) 14.dp else Dimens.SpaceS),
                     ) {
-                        Text(
-                            text = optionLabel(option),
-                            style = MaterialTheme.typography.labelLarge,
-                            textAlign = TextAlign.Center,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            // The radio role already says it is selected: the check is decorative
+                            if (showSelectedCheck && isSelected) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_check),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(Dimens.IconSmall),
+                                )
+                            }
+                            Text(
+                                text = optionLabel(option),
+                                style = MaterialTheme.typography.labelLarge,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     }
                 }
             }
