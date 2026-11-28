@@ -22,13 +22,12 @@ val BusinessZone: ZoneId = ZoneId.of("America/Argentina/Buenos_Aires")
 
 private val TimeFormatter = DateTimeFormatter.ofPattern("HH:mm", SpanishArgentina)
 private val ShortDateFormatter = DateTimeFormatter.ofPattern("EEE d/MM", SpanishArgentina)
-private val DayMonthFormatter = DateTimeFormatter.ofPattern("EEE d MMM", SpanishArgentina)
 
 /** `22:15`. */
 fun formatTime(time: LocalTime): String = time.format(TimeFormatter)
 
-/** `jue 20 nov`, without the dots some JDKs add to the abbreviations. */
-fun formatDayMonth(date: LocalDate): String = date.format(DayMonthFormatter).replace(".", "")
+/** `jue 20/11`, without the dots some JDKs add to the abbreviations. */
+fun formatDayMonth(date: LocalDate): String = date.format(ShortDateFormatter).replace(".", "")
 
 /** `mar 29/09`, the date of the header of the start (B1). */
 fun formatShortDate(date: LocalDate): String = date.format(ShortDateFormatter).replace(".", "")
@@ -39,7 +38,7 @@ fun formatMoney(pesos: Int): String = "$" + NumberFormat.getIntegerInstance(Span
 /** `4,8`. */
 fun formatRating(rating: Double): String = String.format(SpanishArgentina, "%.1f", rating)
 
-/** `Hoy`, `Mañana` or `jue 20 nov`. */
+/** `Hoy`, `Mañana` or `jue 20/11`. */
 @Composable
 fun dateLabel(date: LocalDate, today: LocalDate = LocalDate.now(BusinessZone)): String = when (date) {
     today -> stringResource(R.string.common_today)

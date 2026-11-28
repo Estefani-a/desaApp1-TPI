@@ -59,6 +59,8 @@ import com.example.uniride.presentation.common.OfflineBanner
 import com.example.uniride.presentation.common.PendingSyncChip
 import com.example.uniride.presentation.common.PreviewData
 import com.example.uniride.presentation.common.ReservationStatusChip
+import com.example.uniride.presentation.common.StatusChip
+import com.example.uniride.presentation.common.tone
 import com.example.uniride.presentation.common.TripStatusChip
 import com.example.uniride.presentation.common.dateLabel
 import com.example.uniride.presentation.common.formatTime
@@ -258,9 +260,12 @@ private fun MyTripRow(entry: MyTripsEntry, campusName: String?, onClick: () -> U
 private fun EntryStatus(entry: MyTripsEntry) {
     val reservationStatus = entry.reservationStatus
     when {
-        entry.isPendingSync -> PendingSyncChip()
+        entry.isPendingSync -> PendingSyncChip(textRes = R.string.common_pending_sync_short)
         reservationStatus == null || entry.trip.status == TripStatus.CANCELADO || entry.trip.status == TripStatus.FINALIZADO ->
             TripStatusChip(entry.trip.status)
+        // B10 says "Confirmado" for an accepted reservation, like B5; the driver's panel keeps "Aceptada"
+        reservationStatus == ReservationStatus.ACEPTADA ->
+            StatusChip(text = stringResource(R.string.my_trips_passenger_confirmed), tone = reservationStatus.tone)
         else -> ReservationStatusChip(reservationStatus)
     }
 }

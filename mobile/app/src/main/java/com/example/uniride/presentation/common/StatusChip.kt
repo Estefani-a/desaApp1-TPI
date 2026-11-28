@@ -1,6 +1,7 @@
 package com.example.uniride.presentation.common
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -14,7 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -56,7 +57,7 @@ fun StatusChip(
     dashed: Boolean = false,
 ) {
     val (container, content) = MaterialTheme.colorScheme.colorsFor(tone, MaterialTheme.extendedColors)
-    val lineColor = if (outlined || dashed) MaterialTheme.colorScheme.outline else content
+    val lineColor = if (outlined || dashed) MaterialTheme.colorScheme.onSurfaceVariant else content
     Surface(
         color = if (outlined || dashed) MaterialTheme.colorScheme.surfaceContainerLowest else container,
         contentColor = if (outlined || dashed) MaterialTheme.colorScheme.onSurface else content,
@@ -81,8 +82,10 @@ fun StatusChip(
     }
 }
 
-private fun Modifier.dashedPillBorder(color: Color): Modifier = drawBehind {
-    val stroke = 1.dp.toPx()
+// Drawn over the content: the Surface paints its background on top of anything drawn behind it
+private fun Modifier.dashedPillBorder(color: Color): Modifier = drawWithContent {
+    drawContent()
+    val stroke = 1.5.dp.toPx()
     val radius = size.height / 2
     drawRoundRect(
         color = color,
@@ -103,11 +106,14 @@ fun ReservationStatusChip(status: ReservationStatus, modifier: Modifier = Modifi
     StatusChip(text = stringResource(status.labelRes), tone = status.tone, modifier = modifier)
 }
 
-/** "Pendiente de sincronizar": the change is saved on the phone and goes out with connection. */
+/** "Pendiente de sincronizar" (or the short [textRes]): the change is saved on the phone and goes out with connection. */
 @Composable
-fun PendingSyncChip(modifier: Modifier = Modifier) {
+fun PendingSyncChip(
+    modifier: Modifier = Modifier,
+    @StringRes textRes: Int = R.string.common_pending_sync,
+) {
     StatusChip(
-        text = stringResource(R.string.common_pending_sync),
+        text = stringResource(textRes),
         tone = StatusTone.NEUTRAL,
         iconRes = R.drawable.ic_schedule,
         dashed = true,

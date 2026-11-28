@@ -9,6 +9,7 @@
     <string name="common_loading">Cargando…</string>
     <string name="common_any">Todos</string>
     <string name="common_pending_sync">Pendiente de sincronizar</string>
+    <string name="common_pending_sync_short">Sin sincronizar</string>
     <string name="common_today">Hoy</string>
     <string name="common_tomorrow">Mañana</string>
 
@@ -439,6 +440,7 @@
     <string name="profile_empty_message">Conectate a internet y reintentá para sincronizar tus datos.</string>
 
     <!-- Mis viajes (B10, C9) -->
+    <string name="my_trips_passenger_confirmed">Confirmado</string>
     <string name="my_trips_title">Mis viajes</string>
     <string name="my_trips_tab_upcoming">Próximos</string>
     <string name="my_trips_tab_history">Historial</string>

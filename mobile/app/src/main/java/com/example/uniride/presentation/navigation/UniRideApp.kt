@@ -219,6 +219,9 @@ internal fun NavController.openFromPush(destination: PushDestination) {
 internal fun NavController.navigateToAuth() {
     val inMainArea = currentDestination?.hierarchy?.any { it.hasRoute(MainGraphRoute::class) } == true
     if (!inMainArea) return
+    // The tabs were saved when switching (restoreState): the next user must not get them back.
+    // Before navigating: the routes only resolve from inside the main graph.
+    TopLevelDestination.entries.forEach { clearBackStack(it.route) }
     navigate(AuthGraphRoute) {
         popUpTo<MainGraphRoute> { inclusive = true }
     }

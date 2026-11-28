@@ -29,7 +29,7 @@ class FormattersTest {
     @Test
     fun `la fecha corta tiene dia de la semana, numero y mes sin puntos`() {
         val label = formatDayMonth(LocalDate.of(2026, 11, 20))
-        assertEquals("vie 20 nov", label)
+        assertEquals("vie 20/11", label)
     }
 
     @Test

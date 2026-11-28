@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -60,7 +61,11 @@ class NavigationTest {
                     // Screens with Hilt ViewModels are swapped because this test has no Hilt
                     passengerHome = { _, _ -> },
                     driverHome = { _, _ -> },
-                    myTripsContent = { mode, _, _ -> Text(mode.name) },
+                    myTripsContent = { mode, _, _ ->
+                        // Stands for the tab chosen in Mis viajes: saved state, like the real one
+                        var picked by rememberSaveable { mutableStateOf(false) }
+                        Button(onClick = { picked = true }) { Text(if (picked) PICKED else mode.name) }
+                    },
                     loginContent = { _, _, _, onLoginSuccess ->
                         Button(onClick = onLoginSuccess) {
                             Text(stringResource(R.string.auth_login_submit))
@@ -144,11 +149,32 @@ class NavigationTest {
     }
 
     @Test
+    fun alCerrarSesionLaPestanaElegidaNoLaHeredaElSiguienteUsuario() {
+        start()
+        login()
+        click(R.string.nav_my_trips)
+        rule.onNodeWithText(AppMode.PASAJERO.name).performClick()
+        rule.onNodeWithText(PICKED).assertExists()
+        click(R.string.nav_profile)
+        click(R.string.profile_logout_action)
+        login()
+
+        click(R.string.nav_my_trips)
+
+        rule.onNodeWithText(PICKED).assertDoesNotExist()
+        rule.onNodeWithText(AppMode.PASAJERO.name).assertExists()
+    }
+
+    @Test
     fun unPasajeroSinVehiculoNoVeElSelectorDeModo() {
         start(Profile("Martín Gómez", "Administración", "+5491155550001", PreferredMode.PASAJERO, vehicle = null))
         login()
 
         rule.onNodeWithText(rule.activity.getString(R.string.nav_mode_driver)).assertDoesNotExist()
         rule.onNodeWithText(rule.activity.getString(R.string.nav_my_trips)).assertExists()
+    }
+
+    private companion object {
+        const val PICKED = "picked"
     }
 }
