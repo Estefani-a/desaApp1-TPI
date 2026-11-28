@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Icon of the system splash (Android 12+): the isotipo of the guide with margin, so it stays
+    whole inside the circle the system cuts.
+-->
+<inset xmlns:android="http://schemas.android.com/apk/res/android"
+    android:drawable="@drawable/logo_isotipo"
+    android:inset="31%" />

@@ -3,9 +3,12 @@ package com.example.uniride.presentation.auth.login
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.uniride.R
+import com.example.uniride.core.result.DataError
 import com.example.uniride.domain.usecase.auth.LoginResult
 import com.example.uniride.domain.usecase.auth.LoginUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
+import com.example.uniride.domain.validation.EmailValidationResult
+import com.example.uniride.domain.validation.EmailValidator
 import com.example.uniride.presentation.auth.components.messageRes
 import com.example.uniride.presentation.common.messageRes
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -50,19 +53,32 @@ class LoginViewModel @Inject constructor(
                 it.copy(
                     email = action.value,
                     emailErrorRes = null,
-                    generalErrorRes = null,
-                    showResendActivation = false,
+                    isEmailVerified = false,
+                    notice = null,
                 )
             }
             is LoginAction.PasswordChanged -> formState.update {
                 it.copy(
                     password = action.value,
                     passwordErrorRes = null,
-                    generalErrorRes = null,
-                    showResendActivation = false,
+                    notice = null,
                 )
             }
+            LoginAction.EmailFocusLost -> checkEmail()
+            LoginAction.PasswordFocusLost -> formState.update {
+                if (it.password.isEmpty()) it.copy(passwordErrorRes = R.string.auth_error_password_blank) else it
+            }
             LoginAction.Submit -> submit()
+        }
+    }
+
+    /** A2: on leaving the field, a non blank email is checked and shows its error or the green check. */
+    private fun checkEmail() {
+        val email = formState.value.email
+        if (email.isBlank()) return
+        val error = (EmailValidator.validate(email) as? EmailValidationResult.Invalid)?.error
+        formState.update {
+            it.copy(emailErrorRes = error?.messageRes(), isEmailVerified = error == null)
         }
     }
 
@@ -75,8 +91,7 @@ class LoginViewModel @Inject constructor(
                 isSubmitting = true,
                 emailErrorRes = null,
                 passwordErrorRes = null,
-                generalErrorRes = null,
-                showResendActivation = false,
+                notice = null,
             )
         }
         viewModelScope.launch {
@@ -89,26 +104,34 @@ class LoginViewModel @Inject constructor(
                     it.copy(
                         isSubmitting = false,
                         emailErrorRes = result.emailError?.messageRes(),
+                        isEmailVerified = result.emailError == null,
                         passwordErrorRes = if (result.passwordBlank) R.string.auth_error_password_blank else null,
                     )
                 }
+                // A2c: the email stays, the password is cleared
                 LoginResult.InvalidCredentials -> formState.update {
                     it.copy(
                         isSubmitting = false,
-                        generalErrorRes = R.string.auth_login_invalid_credentials,
+                        password = "",
+                        isEmailVerified = true,
+                        notice = LoginNotice.InvalidCredentials,
                     )
                 }
                 LoginResult.NotActivated -> formState.update {
                     it.copy(
                         isSubmitting = false,
-                        generalErrorRes = R.string.auth_login_account_not_activated,
-                        showResendActivation = true,
+                        isEmailVerified = true,
+                        notice = LoginNotice.NotActivated,
                     )
                 }
                 is LoginResult.Failed -> formState.update {
                     it.copy(
                         isSubmitting = false,
-                        generalErrorRes = result.error.messageRes(),
+                        notice = if (result.error == DataError.NO_CONNECTION) {
+                            LoginNotice.NoConnection
+                        } else {
+                            LoginNotice.Failed(result.error.messageRes())
+                        },
                     )
                 }
             }

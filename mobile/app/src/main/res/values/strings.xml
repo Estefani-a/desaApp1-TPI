@@ -69,19 +69,24 @@
     <string name="nav_mode_selector_description">Modo de uso</string>
 
     <!-- Auth (RF01) -->
-    <string name="auth_welcome_headline">Compartí tu viaje a UADE</string>
-    <string name="auth_welcome_subtitle">Conectá con estudiantes verificados de tu misma sede para ir y volver de cursar gastando menos.</string>
-    <string name="auth_welcome_badge">Comunidad exclusiva @uade.edu.ar</string>
-    <string name="auth_welcome_login_action">Iniciar sesión</string>
-    <string name="auth_welcome_register_action">Crear cuenta</string>
-    <string name="auth_login_title">Iniciar sesión</string>
-    <string name="auth_login_subtitle">Usá tu correo institucional de UADE para entrar.</string>
-    <string name="auth_login_submit">Iniciar sesión</string>
+    <string name="auth_splash_tagline">Coordiná viajes solo con estudiantes verificados de UADE.</string>
+    <string name="auth_splash_loading">Cargando tu sesión</string>
+    <string name="auth_headline">Tu viaje a la facu, compartido.</string>
+    <string name="auth_login_tagline">Coordiná viajes solo con estudiantes verificados de tu universidad.</string>
+    <string name="auth_login_title">Iniciá sesión</string>
+    <string name="auth_login_subtitle">Usá tu cuenta institucional</string>
+    <string name="auth_login_email_label">Email institucional</string>
+    <string name="auth_login_email_verified">Dominio @uade.edu.ar verificado</string>
+    <string name="auth_login_submit">Ingresar</string>
     <string name="auth_login_forgot_password">¿Olvidaste tu contraseña?</string>
-    <string name="auth_login_no_account">¿Todavía no tenés cuenta? Registrate</string>
-    <string name="auth_login_invalid_credentials">Correo o contraseña incorrectos.</string>
-    <string name="auth_login_account_not_activated">Tu cuenta todavía no fue activada. Revisá tu correo @uade.edu.ar para activarla.</string>
-    <string name="auth_login_resend_activation">Reenviar correo de activación</string>
+    <string name="auth_login_no_account">¿No tenés cuenta?</string>
+    <string name="auth_login_register">Registrate</string>
+    <string name="auth_login_invalid_credentials_title">Email o contraseña incorrectos</string>
+    <string name="auth_login_invalid_credentials">Revisá los datos e intentá de nuevo.</string>
+    <string name="auth_login_not_activated_title">Tu cuenta todavía no está activada</string>
+    <string name="auth_login_not_activated">Abrí el enlace que enviamos a %1$s.</string>
+    <string name="auth_login_resend_activation">Reenviar enlace</string>
+    <string name="auth_login_no_connection">Necesitás conexión para iniciar sesión.</string>
     <string name="auth_register_title">Crear cuenta</string>
     <string name="auth_register_subtitle">Solo necesitás tu correo @uade.edu.ar para sumarte.</string>
     <string name="auth_register_submit">Crear cuenta</string>
@@ -91,6 +96,7 @@
     <string name="auth_field_email_placeholder">nombre@uade.edu.ar</string>
     <string name="auth_field_email_supporting">Solo se permiten correos @uade.edu.ar</string>
     <string name="auth_field_password_label">Contraseña</string>
+    <string name="auth_field_password_placeholder">Contraseña</string>
     <string name="auth_field_password_supporting">Mínimo 8 caracteres, al menos una letra y un número</string>
     <string name="auth_field_confirm_password_label">Confirmar contraseña</string>
     <string name="auth_field_new_password_label">Nueva contraseña</string>

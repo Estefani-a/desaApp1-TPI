@@ -12,7 +12,6 @@ import com.example.uniride.presentation.auth.login.LoginRoute as LoginScreenRout
 import com.example.uniride.presentation.auth.register.RegisterRoute as RegisterScreenRoute
 import com.example.uniride.presentation.auth.resetpassword.ForgotPasswordRoute as ForgotPasswordScreenRoute
 import com.example.uniride.presentation.auth.resetpassword.ResetPasswordRoute as ResetPasswordScreenRoute
-import com.example.uniride.presentation.auth.welcome.WelcomeScreen
 import com.example.uniride.presentation.navigation.MainGraphRoute
 import kotlinx.serialization.Serializable
 
@@ -20,11 +19,7 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object AuthGraphRoute
 
-/** A1 Bienvenida. */
-@Serializable
-data object WelcomeRoute
-
-/** A2 Login. */
+/** A2 Login: start of the app without a session (the Figma has no welcome screen). */
 @Serializable
 data object LoginRoute
 
@@ -53,7 +48,6 @@ data class ActivateAccountRoute(val activationCode: String)
  * [LoginScreenRoute] with a plain composable; the app always uses [DefaultLoginContent].
  */
 typealias LoginContent = @Composable (
-    onBack: () -> Unit,
     onForgotPasswordClick: () -> Unit,
     onRegisterClick: () -> Unit,
     onResendActivationClick: (email: String) -> Unit,
@@ -61,9 +55,8 @@ typealias LoginContent = @Composable (
 ) -> Unit
 
 val DefaultLoginContent: LoginContent =
-    { onBack, onForgotPasswordClick, onRegisterClick, onResendActivationClick, onLoginSuccess ->
+    { onForgotPasswordClick, onRegisterClick, onResendActivationClick, onLoginSuccess ->
         LoginScreenRoute(
-            onBack = onBack,
             onForgotPasswordClick = onForgotPasswordClick,
             onRegisterClick = onRegisterClick,
             onResendActivationClick = onResendActivationClick,
@@ -75,16 +68,9 @@ fun NavGraphBuilder.authGraph(
     navController: NavController,
     loginContent: LoginContent = DefaultLoginContent,
 ) {
-    navigation<AuthGraphRoute>(startDestination = WelcomeRoute) {
-        composable<WelcomeRoute> {
-            WelcomeScreen(
-                onLoginClick = { navController.navigate(LoginRoute) },
-                onRegisterClick = { navController.navigate(RegisterRoute) },
-            )
-        }
+    navigation<AuthGraphRoute>(startDestination = LoginRoute) {
         composable<LoginRoute> {
             loginContent(
-                { navController.popBackStack() },
                 { navController.navigate(ForgotPasswordRoute) },
                 { navController.navigate(RegisterRoute) },
                 { email -> navController.navigate(CheckEmailRoute(email = email)) },
@@ -114,7 +100,7 @@ fun NavGraphBuilder.authGraph(
                 onBack = { navController.popBackStack() },
                 onGoToLogin = {
                     navController.navigate(LoginRoute) {
-                        popUpTo<WelcomeRoute>()
+                        popUpTo<LoginRoute> { inclusive = true }
                         launchSingleTop = true
                     }
                 },
@@ -134,7 +120,7 @@ fun NavGraphBuilder.authGraph(
             ResetPasswordScreenRoute(
                 onGoToLogin = {
                     navController.navigate(LoginRoute) {
-                        popUpTo<WelcomeRoute>()
+                        popUpTo<LoginRoute> { inclusive = true }
                         launchSingleTop = true
                     }
                 },
@@ -149,7 +135,7 @@ fun NavGraphBuilder.authGraph(
                 onActivated = { navController.navigateToMain() },
                 onGoToLogin = {
                     navController.navigate(LoginRoute) {
-                        popUpTo<WelcomeRoute>()
+                        popUpTo<LoginRoute> { inclusive = true }
                         launchSingleTop = true
                     }
                 },

@@ -9,6 +9,7 @@ import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCas
 import com.example.uniride.fake.FakeNetworkMonitor
 import com.example.uniride.fake.FakeSessionRepository
 import com.example.uniride.fake.MainDispatcherRule
+import com.example.uniride.presentation.common.messageRes
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -62,7 +63,7 @@ class LoginViewModelTest {
     }
 
     @Test
-    fun `login con credenciales invalidas muestra error sin boton de reenvio`() = runTest {
+    fun `login con credenciales invalidas muestra el aviso, mantiene el correo y limpia la clave`() = runTest {
         val sessionRepo = FakeSessionRepository().apply {
             loginOutcome = LoginOutcome.InvalidCredentials
         }
@@ -77,8 +78,9 @@ class LoginViewModelTest {
         vm.onAction(LoginAction.Submit)
 
         val state = vm.uiState.first()
-        assertEquals(R.string.auth_login_invalid_credentials, state.generalErrorRes)
-        assertFalse(state.showResendActivation)
+        assertEquals(LoginNotice.InvalidCredentials, state.notice)
+        assertEquals("lfernandez@uade.edu.ar", state.email)
+        assertEquals("", state.password)
         assertFalse(state.isSubmitting)
         assertTrue(state.isOffline)
         collector.cancel()
@@ -100,13 +102,13 @@ class LoginViewModelTest {
         vm.onAction(LoginAction.Submit)
 
         val state = vm.uiState.first()
-        assertEquals(R.string.auth_login_account_not_activated, state.generalErrorRes)
-        assertTrue(state.showResendActivation)
+        assertEquals(LoginNotice.NotActivated, state.notice)
+        assertEquals("Secreta123", state.password)
         collector.cancel()
     }
 
     @Test
-    fun `login propaga error de red en generalErrorRes`() = runTest {
+    fun `login sin conexion muestra el aviso con reintentar`() = runTest {
         val sessionRepo = FakeSessionRepository().apply {
             loginOutcome = LoginOutcome.Failed(DataError.NO_CONNECTION)
         }
@@ -120,7 +122,99 @@ class LoginViewModelTest {
         vm.onAction(LoginAction.PasswordChanged("Secreta123"))
         vm.onAction(LoginAction.Submit)
 
-        assertEquals(R.string.common_error_no_connection, vm.uiState.first().generalErrorRes)
+        assertEquals(LoginNotice.NoConnection, vm.uiState.first().notice)
         collector.cancel()
     }
+
+    @Test
+    fun `login con error del servidor muestra su mensaje`() = runTest {
+        val sessionRepo = FakeSessionRepository().apply {
+            loginOutcome = LoginOutcome.Failed(DataError.SERVER)
+        }
+        val vm = newViewModel(sessionRepo)
+
+        val collector = backgroundScope.launch { vm.uiState.collect {} }
+        vm.onAction(LoginAction.EmailChanged("lfernandez@uade.edu.ar"))
+        vm.onAction(LoginAction.PasswordChanged("Secreta123"))
+        vm.onAction(LoginAction.Submit)
+
+        assertEquals(LoginNotice.Failed(DataError.SERVER.messageRes()), vm.uiState.first().notice)
+        collector.cancel()
+    }
+
+    @Test
+    fun `con un campo en error el boton queda deshabilitado hasta editarlo`() = runTest {
+        val vm = newViewModel(FakeSessionRepository())
+
+        val collector = backgroundScope.launch { vm.uiState.collect {} }
+        vm.onAction(LoginAction.EmailChanged("alumno@gmail.com"))
+        vm.onAction(LoginAction.Submit)
+        assertFalse(vm.uiState.first().canSubmit)
+
+        vm.onAction(LoginAction.EmailChanged("alumno@uade.edu.ar"))
+        vm.onAction(LoginAction.PasswordChanged("Secreta123"))
+        assertTrue(vm.uiState.first().canSubmit)
+        collector.cancel()
+    }
+
+    @Test
+    fun `al salir del campo un correo uade queda verificado`() = runTest {
+        val vm = newViewModel(FakeSessionRepository())
+
+        val collector = backgroundScope.launch { vm.uiState.collect {} }
+        vm.onAction(LoginAction.EmailChanged("nbenitez@uade.edu.ar"))
+        vm.onAction(LoginAction.EmailFocusLost)
+
+        val state = vm.uiState.first()
+        assertTrue(state.isEmailVerified)
+        assertNull(state.emailErrorRes)
+
+        vm.onAction(LoginAction.EmailChanged("nbenitez@uade.edu"))
+        assertFalse(vm.uiState.first().isEmailVerified)
+        collector.cancel()
+    }
+
+    @Test
+    fun `al salir del campo un correo de otro dominio muestra el error`() = runTest {
+        val vm = newViewModel(FakeSessionRepository())
+
+        val collector = backgroundScope.launch { vm.uiState.collect {} }
+        vm.onAction(LoginAction.EmailChanged("nbenitez@gmail.com"))
+        vm.onAction(LoginAction.EmailFocusLost)
+
+        val state = vm.uiState.first()
+        assertEquals(R.string.auth_error_email_domain, state.emailErrorRes)
+        assertFalse(state.isEmailVerified)
+        collector.cancel()
+    }
+
+    @Test
+    fun `al salir del campo vacio no se muestra error`() = runTest {
+        val vm = newViewModel(FakeSessionRepository())
+
+        val collector = backgroundScope.launch { vm.uiState.collect {} }
+        vm.onAction(LoginAction.EmailFocusLost)
+
+        assertNull(vm.uiState.first().emailErrorRes)
+        collector.cancel()
+    }
+
+    @Test
+    fun `al salir de la clave vacia se marca el error y se limpia al escribir`() = runTest {
+        val vm = newViewModel(FakeSessionRepository())
+
+        val collector = backgroundScope.launch { vm.uiState.collect {} }
+        vm.onAction(LoginAction.PasswordFocusLost)
+        assertEquals(R.string.auth_error_password_blank, vm.uiState.first().passwordErrorRes)
+
+        vm.onAction(LoginAction.PasswordChanged("Secreta123"))
+        vm.onAction(LoginAction.PasswordFocusLost)
+        assertNull(vm.uiState.first().passwordErrorRes)
+        collector.cancel()
+    }
+
+    private fun newViewModel(sessionRepo: FakeSessionRepository) = LoginViewModel(
+        loginUseCase = LoginUseCase(sessionRepo),
+        observeConnectivity = ObserveConnectivityUseCase(FakeNetworkMonitor(true)),
+    )
 }

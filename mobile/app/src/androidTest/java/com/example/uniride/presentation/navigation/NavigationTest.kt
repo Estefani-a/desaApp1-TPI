@@ -22,7 +22,7 @@ import com.example.uniride.domain.model.AppMode
 import com.example.uniride.domain.model.PreferredMode
 import com.example.uniride.domain.model.Profile
 import com.example.uniride.presentation.auth.AuthGraphRoute
-import com.example.uniride.presentation.auth.WelcomeRoute
+import com.example.uniride.presentation.auth.LoginRoute
 import com.example.uniride.presentation.home.HomeRoute
 import com.example.uniride.presentation.mytrips.MyTripsRoute
 import com.example.uniride.presentation.theme.UniRideTheme
@@ -61,7 +61,7 @@ class NavigationTest {
                     passengerHome = { _, _ -> },
                     driverHome = { _, _ -> },
                     myTripsContent = { mode, _, _ -> Text(mode.name) },
-                    loginContent = { _, _, _, _, onLoginSuccess ->
+                    loginContent = { _, _, _, onLoginSuccess ->
                         Button(onClick = onLoginSuccess) {
                             Text(stringResource(R.string.auth_login_submit))
                         }
@@ -87,8 +87,14 @@ class NavigationTest {
         navController.currentBackStack.value.any { it.destination.hasRoute(route) }
 
     private fun login() {
-        click(R.string.auth_welcome_login_action)
         click(R.string.auth_login_submit)
+    }
+
+    @Test
+    fun sinSesionLaAppArrancaEnElLogin() {
+        start()
+
+        assertTrue(isAt(LoginRoute::class))
     }
 
     @Test
@@ -126,14 +132,14 @@ class NavigationTest {
     }
 
     @Test
-    fun cerrarSesionVuelveALaBienvenidaYLimpiaElAreaPrincipal() {
+    fun cerrarSesionVuelveAlLoginYLimpiaElAreaPrincipal() {
         start()
         login()
         click(R.string.nav_profile)
 
         click(R.string.profile_logout_action)
 
-        assertTrue(isAt(WelcomeRoute::class))
+        assertTrue(isAt(LoginRoute::class))
         assertFalse(inBackStack(MainGraphRoute::class))
     }
 

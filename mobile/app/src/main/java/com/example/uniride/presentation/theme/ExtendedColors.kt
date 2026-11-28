@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.Color
 /**
  * Colors of the guide that have no role in Material 3: the green of what is verified or free
  * ("Verificado UADE", "2 libres"), the amber of the warnings, the lime accent and the star of the
- * rating. Screens read them with `MaterialTheme.extendedColors`, never with `Color(0x…)`.
+ * rating, and the ink header of the login (dark in both themes). Screens read them with `MaterialTheme.extendedColors`, never with `Color(0x…)`.
  */
 @Immutable
 data class UniRideExtendedColors(
@@ -23,6 +23,9 @@ data class UniRideExtendedColors(
     val accent: Color,
     val onAccent: Color,
     val rating: Color,
+    val heroSurface: Color,
+    val onHeroSurface: Color,
+    val onHeroSurfaceVariant: Color,
 )
 
 internal val LightExtendedColors = UniRideExtendedColors(
@@ -35,6 +38,9 @@ internal val LightExtendedColors = UniRideExtendedColors(
     accent = Accent,
     onAccent = OnAccent,
     rating = Warning,
+    heroSurface = Ink,
+    onHeroSurface = Card,
+    onHeroSurfaceVariant = InkSubtle,
 )
 
 internal val DarkExtendedColors = UniRideExtendedColors(
@@ -47,6 +53,9 @@ internal val DarkExtendedColors = UniRideExtendedColors(
     accent = Accent,
     onAccent = OnAccent,
     rating = WarningDark,
+    heroSurface = SurfaceContainerLowestDark,
+    onHeroSurface = InkDark,
+    onHeroSurfaceVariant = InkMutedDark,
 )
 
 internal val LocalExtendedColors = staticCompositionLocalOf { LightExtendedColors }

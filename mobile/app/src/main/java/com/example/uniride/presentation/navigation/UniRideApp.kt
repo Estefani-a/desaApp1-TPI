@@ -3,11 +3,7 @@ package com.example.uniride.presentation.navigation
 import android.content.Intent
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -34,6 +30,8 @@ import com.example.uniride.domain.model.AppMode
 import com.example.uniride.presentation.auth.AuthGraphRoute
 import com.example.uniride.presentation.auth.DefaultLoginContent
 import com.example.uniride.presentation.auth.LoginContent
+import com.example.uniride.presentation.auth.LoginRoute
+import com.example.uniride.presentation.auth.splash.SplashScreen
 import com.example.uniride.presentation.common.AppSnackbar
 import com.example.uniride.presentation.common.LocalAppSnackbar
 import com.example.uniride.presentation.home.DefaultDriverHome
@@ -48,8 +46,8 @@ import com.example.uniride.presentation.profile.ProfileContent
 
 /**
  * Entry of the app: reads the session and the mode from [AppViewModel] and draws [UniRideApp].
- * While the session is being read it only draws the background, so the app does not flash the
- * welcome screen to someone who is logged in.
+ * While the session is being read it shows A1 Splash, so the app does not flash the login to
+ * someone who is logged in.
  */
 @Composable
 fun UniRideAppRoute(
@@ -68,7 +66,7 @@ fun UniRideAppRoute(
     }
 
     if (state.session == SessionStatus.LOADING) {
-        Box(modifier.fillMaxSize().background(MaterialTheme.colorScheme.background))
+        SplashScreen(modifier)
         return
     }
     // The start is decided once: logging in or out later navigates, it does not rebuild the graph
@@ -120,6 +118,8 @@ fun UniRideApp(
 ) {
     val currentDestination = navController.currentBackStackEntryAsState().value?.destination
     val currentTab = currentDestination?.topLevelDestination()
+    // A2 draws its ink header behind the status bar and handles the system insets itself
+    val drawsBehindSystemBars = currentDestination?.hasRoute(LoginRoute::class) == true
 
     // MainActivity is singleTop (for pushes), so deep links arriving while the app is open
     // come through onNewIntent and need to be forwarded to NavController explicitly.
@@ -162,7 +162,7 @@ fun UniRideApp(
             UniRideNavHost(
                 navController = navController,
                 appMode = appMode,
-                modifier = Modifier.padding(innerPadding),
+                modifier = if (drawsBehindSystemBars) Modifier else Modifier.padding(innerPadding),
                 startDestination = startDestination,
                 passengerHome = passengerHome,
                 driverHome = driverHome,
