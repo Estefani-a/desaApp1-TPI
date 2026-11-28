@@ -1,6 +1,5 @@
 package com.example.uniride.presentation.detail
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,12 +74,10 @@ import java.time.Instant
 import java.time.LocalDate
 
 /**
- * Gets the [TripDetailViewModel] and turns its effects into navigation. [titleRes] tells B3
- * ("Detalle del viaje") from B6 ("Mi viaje"): same data, same actions.
+ * Gets the [TripDetailViewModel] and turns its effects into navigation (B3 Detalle del viaje).
  */
 @Composable
 fun TripDetailRoute(
-    @StringRes titleRes: Int,
     onBack: () -> Unit,
     onGoHome: () -> Unit,
     onOpenDriverPanel: (tripId: String) -> Unit,
@@ -107,7 +104,6 @@ fun TripDetailRoute(
 
     TripDetailScreen(
         state = state,
-        titleRes = titleRes,
         onAction = viewModel::onAction,
         onBack = onBack,
         modifier = modifier,
@@ -116,7 +112,7 @@ fun TripDetailRoute(
 }
 
 /**
- * B3 Detalle del viaje / B6 Mi viaje (RF04), as the guide: the dark card of the route, the driver,
+ * B3 Detalle del viaje (RF04), as the guide: the dark card of the route, the driver,
  * the vehicle with the plate hidden, the free seats and the contribution, and a bottom bar with
  * the price and the main action. The plate and the phone only show up when the server sends them
  * (accepted reservation, RNF07). The action depends on who looks: the driver goes to the requests
@@ -127,7 +123,6 @@ fun TripDetailRoute(
 @Composable
 fun TripDetailScreen(
     state: TripDetailUiState,
-    @StringRes titleRes: Int,
     onAction: (TripDetailAction) -> Unit,
     onBack: () -> Unit,
     modifier: Modifier = Modifier,
@@ -138,7 +133,7 @@ fun TripDetailScreen(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0),
         topBar = {
-            UniRideTopBar(title = stringResource(titleRes), onBack = onBack, windowInsets = WindowInsets(0))
+            UniRideTopBar(title = stringResource(R.string.detail_title), onBack = onBack, windowInsets = WindowInsets(0))
         },
         bottomBar = {
             if (detail != null) BottomBar(detail = detail, isSubmitting = state.isSubmitting, onAction = onAction)
@@ -393,7 +388,6 @@ private fun TripDetailRequestPreview() {
     UniRideTheme {
         TripDetailScreen(
             state = TripDetailUiState(content = ContentState.Success(previewDetail()), campusNames = previewCampusNames),
-            titleRes = R.string.detail_title,
             onAction = {},
             onBack = {},
         )
@@ -411,7 +405,6 @@ private fun TripDetailConfirmRequestPreview() {
                 isConfirmingRequest = true,
                 campusNames = previewCampusNames,
             ),
-            titleRes = R.string.detail_title,
             onAction = {},
             onBack = {},
         )
@@ -435,7 +428,6 @@ private fun TripDetailPendingOfflinePreview() {
                 isOffline = true,
                 campusNames = previewCampusNames,
             ),
-            titleRes = R.string.detail_title,
             onAction = {},
             onBack = {},
         )
@@ -453,7 +445,6 @@ private fun TripDetailNoSeatsPreview() {
                 isNoSeatsConflict = true,
                 campusNames = previewCampusNames,
             ),
-            titleRes = R.string.detail_title,
             onAction = {},
             onBack = {},
         )
@@ -481,7 +472,6 @@ private fun TripDetailAcceptedWithRejectionPreview() {
                 ),
                 campusNames = previewCampusNames,
             ),
-            titleRes = R.string.my_trip_title,
             onAction = {},
             onBack = {},
         )
@@ -492,7 +482,7 @@ private fun TripDetailAcceptedWithRejectionPreview() {
 @Composable
 private fun TripDetailLoadingPreview() {
     UniRideTheme {
-        TripDetailScreen(state = TripDetailUiState(), titleRes = R.string.detail_title, onAction = {}, onBack = {})
+        TripDetailScreen(state = TripDetailUiState(), onAction = {}, onBack = {})
     }
 }
 
@@ -502,7 +492,6 @@ private fun TripDetailNotFoundPreview() {
     UniRideTheme {
         TripDetailScreen(
             state = TripDetailUiState(content = ContentState.Error(R.string.detail_not_found, canRetry = false)),
-            titleRes = R.string.detail_title,
             onAction = {},
             onBack = {},
         )

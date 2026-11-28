@@ -273,6 +273,14 @@
     <!-- Detalle y reserva (RF04) -->
     <string name="detail_title">Detalle del viaje</string>
     <string name="my_trip_title">Mi viaje</string>
+    <string name="my_trip_offline_message">Los datos de tu viaje están guardados en el teléfono.</string>
+    <string name="my_trip_contribution_note">Aporte a coordinar: %1$s, en efectivo o transferencia.</string>
+    <string name="my_trip_cancel_title">¿Cancelar tu reserva?</string>
+    <string name="my_trip_cancel_message">Le avisaremos a quien maneja y se liberará tu lugar.</string>
+    <string name="my_trip_cancel_confirm">Cancelar reserva</string>
+    <string name="my_trip_rejected_message">Quien maneja no pudo darte lugar en este viaje. Buscá otros viajes compatibles.</string>
+    <string name="my_trip_cancelled_title">Cancelaste tu reserva</string>
+    <string name="my_trip_cancelled_message">Tu lugar quedó libre. Podés buscar otro viaje para ir a tu sede.</string>
     <string name="driver_panel_title">Panel del conductor</string>
 
     <!-- Publicación (RF02) -->
@@ -323,7 +331,6 @@
     <string name="detail_duration">~%1$d min</string>
     <string name="detail_driver_role">Conductor</string>
     <string name="detail_verified">Verificado @uade.edu.ar</string>
-    <string name="detail_phone_value">Teléfono: %1$s</string>
     <string name="detail_plate_hint">Patente visible al confirmar</string>
     <string name="detail_plate_country">ARGENTINA</string>
     <string name="detail_plate_hidden">•• ••• ••</string>

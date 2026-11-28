@@ -386,7 +386,7 @@ private fun DriverRow(trip: Trip, onAction: (PassengerHomeAction) -> Unit) {
 }
 
 @Composable
-private fun ContactButton(iconRes: Int, description: String, onClick: () -> Unit) {
+internal fun ContactButton(iconRes: Int, description: String, onClick: () -> Unit) {
     IconButton(onClick = onClick, modifier = Modifier.size(Dimens.MinTouchTarget)) {
         Surface(
             shape = CircleShape,

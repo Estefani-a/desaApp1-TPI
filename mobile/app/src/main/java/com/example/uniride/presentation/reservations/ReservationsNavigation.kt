@@ -3,8 +3,8 @@ package com.example.uniride.presentation.reservations
 import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
-import com.example.uniride.R
 import com.example.uniride.presentation.detail.TripDetailRoute
+import com.example.uniride.presentation.mytrip.MyTripRoute as MyTripScreenRoute
 import com.example.uniride.presentation.navigation.navigateToHome
 import kotlinx.serialization.Serializable
 
@@ -18,12 +18,10 @@ data class DriverPanelRoute(val tripId: String)
 
 fun NavGraphBuilder.reservationsGraph(navController: NavController) {
     composable<MyTripRoute> {
-        // Same screen as B3: the trip with the reservation of the passenger on it
-        TripDetailRoute(
-            titleRes = R.string.my_trip_title,
+        // After cancelling (B8) the user goes back to Inicio, where the snackbar says it
+        MyTripScreenRoute(
             onBack = { navController.popBackStack() },
             onGoHome = { navController.navigateToHome() },
-            onOpenDriverPanel = { tripId -> navController.navigate(DriverPanelRoute(tripId)) },
         )
     }
     composable<DriverPanelRoute> {

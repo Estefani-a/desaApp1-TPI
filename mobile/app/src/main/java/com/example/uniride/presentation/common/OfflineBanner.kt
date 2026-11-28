@@ -33,15 +33,18 @@ import java.time.LocalTime
  * "Sin conexión" strip of every screen (12.1), as in B1c: full width under the top bar, amber,
  * with the icon and one sentence. It goes on top of the content, which keeps showing the data
  * saved in Room. [lastUpdatedAt] is the time of the last successful refresh, or `null` if it is
- * not known.
+ * not known. [message] replaces the sentence when a screen has its own (B6a).
  */
 @Composable
 fun OfflineBanner(
     lastUpdatedAt: LocalTime?,
     modifier: Modifier = Modifier,
+    message: String? = null,
 ) {
     val title = stringResource(R.string.common_offline_title)
-    val message = if (lastUpdatedAt != null) {
+    val text = if (message != null) {
+        message
+    } else if (lastUpdatedAt != null) {
         stringResource(R.string.common_offline_message_updated_at, formatTime(lastUpdatedAt))
     } else {
         stringResource(R.string.common_offline_message)
@@ -68,7 +71,7 @@ fun OfflineBanner(
                 text = buildAnnotatedString {
                     withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append(title) }
                     append(". ")
-                    append(message)
+                    append(text)
                 },
                 style = MaterialTheme.typography.bodySmall,
             )

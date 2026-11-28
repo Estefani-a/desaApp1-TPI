@@ -196,7 +196,7 @@ private fun StopRow(time: String?, stop: StopInfo, isOrigin: Boolean) {
 
 /** White card with the border of the guide, the base of the driver, vehicle and data cards. */
 @Composable
-private fun InfoCard(
+internal fun InfoCard(
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
@@ -211,7 +211,7 @@ private fun InfoCard(
 
 /**
  * The driver: initials, name, role, the ★ with the rating when there is one and the green
- * "Verificado" pill. The phone only appears when the server sent it (accepted reservation, RNF07).
+ * "Verificado" pill. The phone and the call buttons are only in the card of B6 (accepted, RNF07).
  */
 @Composable
 internal fun DriverCard(driver: Participant, modifier: Modifier = Modifier) {
@@ -240,13 +240,6 @@ internal fun DriverCard(driver: Participant, modifier: Modifier = Modifier) {
                             )
                             Text(text = formatRating(driver.rating), style = MaterialTheme.typography.labelMedium)
                         }
-                    }
-                    driver.phone?.let { phone ->
-                        Text(
-                            text = stringResource(R.string.detail_phone_value, phone),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
                     }
                 }
                 StatusChip(

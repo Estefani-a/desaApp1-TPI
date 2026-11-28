@@ -18,7 +18,6 @@ data class TripDetailRoute(val tripId: String)
 fun NavGraphBuilder.detailGraph(navController: NavController) {
     composable<TripDetailRoute> {
         TripDetailRoute(
-            titleRes = R.string.detail_title,
             onBack = { navController.popBackStack() },
             onGoHome = { navController.navigateToHome() },
             onOpenDriverPanel = { tripId -> navController.navigate(DriverPanelRoute(tripId)) },

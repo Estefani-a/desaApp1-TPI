@@ -40,9 +40,9 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * B3 Detalle del viaje and B6 Mi viaje (RF04). Both show a trip with the user's reservation on
- * it, so they share this ViewModel; the route only changes the title. Everything is read from the
- * phone, so a confirmed trip is readable offline (12.1); the server is only asked for news.
+ * B3 Detalle del viaje (RF04): the trip with the reservation of the user on it, to ask for a seat
+ * or cancel. B6 Mi viaje has its own ViewModel. Everything is read from the phone, so a confirmed
+ * trip is readable offline (12.1); the server is only asked for news.
  */
 @HiltViewModel
 class TripDetailViewModel @Inject constructor(
