@@ -55,16 +55,8 @@ class CheckEmailViewModel @Inject constructor(
     val effects: Flow<CheckEmailEffect> = _effects.receiveAsFlow()
 
     init {
-        val resendOnOpen = savedStateHandle.get<Boolean>(RESEND_ON_OPEN_KEY) == true &&
-            savedStateHandle.get<Boolean>(RESENT_ON_OPEN_KEY) != true
-        if (resendOnOpen) {
-            // Once per screen: recreating the ViewModel must not send the mail again
-            savedStateHandle[RESENT_ON_OPEN_KEY] = true
-            resend()
-        } else {
-            // The mail was just sent by the sign-up
-            countdown.start()
-        }
+        // Whoever opens this screen has just sent the mail (the sign-up or A2d)
+        countdown.start()
     }
 
     fun onAction(action: CheckEmailAction) {
@@ -96,7 +88,5 @@ class CheckEmailViewModel @Inject constructor(
 
     companion object {
         const val EMAIL_KEY = "email"
-        const val RESEND_ON_OPEN_KEY = "resendOnOpen"
-        internal const val RESENT_ON_OPEN_KEY = "resentOnOpen"
     }
 }

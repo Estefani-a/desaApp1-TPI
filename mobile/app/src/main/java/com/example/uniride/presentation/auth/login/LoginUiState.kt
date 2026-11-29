@@ -17,6 +17,8 @@ data class LoginUiState(
     val isEmailVerified: Boolean = false,
     val notice: LoginNotice? = null,
     val isSubmitting: Boolean = false,
+    /** "Reenviar enlace" of A2d is sending the activation mail. */
+    val isResendingActivation: Boolean = false,
     val isOffline: Boolean = false,
 ) {
     /** A2b: with a field in error the button stays disabled until the user edits it. */
@@ -29,8 +31,11 @@ sealed interface LoginNotice {
     /** A2c: 401. The email stays and the password is cleared. */
     data object InvalidCredentials : LoginNotice
 
-    /** A2d: the account exists but its activation link was not opened yet. */
-    data object NotActivated : LoginNotice
+    /**
+     * A2d: the account exists but its activation link was not opened yet. If sending the mail
+     * again failed, [resendErrorRes] says why and "Reenviar enlace" is still there to try again.
+     */
+    data class NotActivated(@param:StringRes val resendErrorRes: Int? = null) : LoginNotice
 
     /** The attempt failed for lack of network: same banner with "Reintentar" (A2c note). */
     data object NoConnection : LoginNotice
@@ -49,8 +54,14 @@ sealed interface LoginAction {
     /** The password field lost the focus: an empty password is marked (A2b). */
     data object PasswordFocusLost : LoginAction
     data object Submit : LoginAction
+
+    /** A2d "Reenviar enlace": sends the activation mail again and, once sent, opens A5. */
+    data object ResendActivation : LoginAction
 }
 
 sealed interface LoginEffect {
     data object NavigateToMain : LoginEffect
+
+    /** The activation mail was sent again to [email]: A5 shows it and the countdown to send it again. */
+    data class NavigateToCheckEmail(val email: String) : LoginEffect
 }

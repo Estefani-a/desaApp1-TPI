@@ -29,16 +29,9 @@ class CheckEmailViewModelTest {
     private fun createViewModel(
         repo: FakeAccountRepository,
         email: String = "jperez@uade.edu.ar",
-        resendOnOpen: Boolean = false,
         online: Boolean = true,
-        savedState: SavedStateHandle = SavedStateHandle(
-            mapOf(
-                CheckEmailViewModel.EMAIL_KEY to email,
-                CheckEmailViewModel.RESEND_ON_OPEN_KEY to resendOnOpen,
-            ),
-        ),
     ) = CheckEmailViewModel(
-        savedStateHandle = savedState,
+        savedStateHandle = SavedStateHandle(mapOf(CheckEmailViewModel.EMAIL_KEY to email)),
         resendActivationUseCase = ResendActivationUseCase(repo),
         observeConnectivity = ObserveConnectivityUseCase(FakeNetworkMonitor(online)),
     )
@@ -85,50 +78,14 @@ class CheckEmailViewModelTest {
     }
 
     @Test
-    fun `con resendOnOpen reenvia el correo al abrirse y arranca la cuenta regresiva`() = runTest {
-        val repo = FakeAccountRepository()
-        val vm = createViewModel(repo, resendOnOpen = true)
-
-        vm.effects.test {
-            assertEquals(CheckEmailEffect.LinkResent, awaitItem())
-        }
-        assertEquals("jperez@uade.edu.ar", repo.lastResendEmail)
-        assertEquals(1, repo.resendCalls)
-        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
-        assertEquals(60, vm.uiState.value.resendSecondsLeft)
-        collector.cancel()
-    }
-
-    @Test
-    fun `no vuelve a reenviar al abrirse si se recrea el ViewModel`() = runTest {
-        val repo = FakeAccountRepository()
-        val savedState = SavedStateHandle(
-            mapOf(
-                CheckEmailViewModel.EMAIL_KEY to "jperez@uade.edu.ar",
-                CheckEmailViewModel.RESEND_ON_OPEN_KEY to true,
-            ),
-        )
-
-        createViewModel(repo, savedState = savedState)
-        createViewModel(repo, savedState = savedState)
-
-        assertEquals(1, repo.resendCalls)
-    }
-
-    @Test
-    fun `sin resendOnOpen nunca reenvia por su cuenta`() = runTest {
-        val repo = FakeAccountRepository()
-        createViewModel(repo, resendOnOpen = false)
-
-        assertNull(repo.lastResendEmail)
-    }
-
-    @Test
     fun `rechaza reenvio con correo fuera de dominio UADE`() = runTest {
         val repo = FakeAccountRepository()
-        val vm = createViewModel(repo, email = "alumno@gmail.com", resendOnOpen = true)
+        val vm = createViewModel(repo, email = "alumno@gmail.com")
 
         val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        mainDispatcherRule.testDispatcher.scheduler.advanceTimeBy(60_000)
+        mainDispatcherRule.testDispatcher.scheduler.runCurrent()
+        vm.onAction(CheckEmailAction.ResendActivation)
 
         assertEquals(R.string.auth_error_email_domain, vm.uiState.value.errorMessageRes)
         assertNull(repo.lastResendEmail)
@@ -140,9 +97,12 @@ class CheckEmailViewModelTest {
         val repo = FakeAccountRepository().apply {
             resendResult = AppResult.Failure(DataError.NO_CONNECTION)
         }
-        val vm = createViewModel(repo, resendOnOpen = true, online = false)
+        val vm = createViewModel(repo, online = false)
 
         val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        mainDispatcherRule.testDispatcher.scheduler.advanceTimeBy(60_000)
+        mainDispatcherRule.testDispatcher.scheduler.runCurrent()
+        vm.onAction(CheckEmailAction.ResendActivation)
 
         val state = vm.uiState.value
         assertEquals(R.string.common_error_no_connection, state.errorMessageRes)

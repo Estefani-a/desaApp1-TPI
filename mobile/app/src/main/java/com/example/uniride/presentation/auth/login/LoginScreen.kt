@@ -59,7 +59,7 @@ import com.example.uniride.presentation.theme.extendedColors
 fun LoginRoute(
     onForgotPasswordClick: () -> Unit,
     onRegisterClick: () -> Unit,
-    onResendActivationClick: (email: String) -> Unit,
+    onActivationResent: (email: String) -> Unit,
     onLoginSuccess: () -> Unit,
     viewModel: LoginViewModel = hiltViewModel(),
 ) {
@@ -69,6 +69,7 @@ fun LoginRoute(
         viewModel.effects.collect { effect ->
             when (effect) {
                 LoginEffect.NavigateToMain -> onLoginSuccess()
+                is LoginEffect.NavigateToCheckEmail -> onActivationResent(effect.email)
             }
         }
     }
@@ -80,7 +81,7 @@ fun LoginRoute(
         onAction = viewModel::onAction,
         onForgotPasswordClick = onForgotPasswordClick,
         onRegisterClick = onRegisterClick,
-        onResendActivationClick = { onResendActivationClick(state.email.trim()) },
+        onResendActivationClick = { viewModel.onAction(LoginAction.ResendActivation) },
     )
 }
 
@@ -203,7 +204,7 @@ private fun LoginSheet(
             notice = state.notice,
             isOffline = state.isOffline,
             email = state.email.trim(),
-            isSubmitting = state.isSubmitting,
+            isSubmitting = state.isSubmitting || state.isResendingActivation,
             onRetry = { onAction(LoginAction.Submit) },
             onResendActivationClick = onResendActivationClick,
         )
@@ -322,10 +323,10 @@ private fun LoginNoticeBanner(
             message = stringResource(R.string.auth_login_invalid_credentials),
             isError = true,
         )
-        LoginNotice.NotActivated -> InlineFeedbackBanner(
+        is LoginNotice.NotActivated -> InlineFeedbackBanner(
             title = stringResource(R.string.auth_login_not_activated_title),
-            message = stringResource(R.string.auth_login_not_activated, email),
-            isError = false,
+            message = stringResource(notice.resendErrorRes ?: R.string.auth_login_not_activated, email),
+            isError = notice.resendErrorRes != null,
             iconRes = R.drawable.ic_mail_outline,
             actionLabel = stringResource(R.string.auth_login_resend_activation),
             onAction = onResendActivationClick,
@@ -413,7 +414,7 @@ private fun LoginScreenNotActivatedPreview() {
                 email = "nbenitez@uade.edu.ar",
                 password = "Secreta123",
                 isEmailVerified = true,
-                notice = LoginNotice.NotActivated,
+                notice = LoginNotice.NotActivated(),
             ),
             onAction = {},
             onForgotPasswordClick = {},

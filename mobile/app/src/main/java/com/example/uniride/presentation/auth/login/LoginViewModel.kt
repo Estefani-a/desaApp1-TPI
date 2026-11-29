@@ -6,12 +6,15 @@ import com.example.uniride.R
 import com.example.uniride.core.result.DataError
 import com.example.uniride.domain.usecase.auth.LoginResult
 import com.example.uniride.domain.usecase.auth.LoginUseCase
+import com.example.uniride.domain.usecase.auth.ResendActivationResult
+import com.example.uniride.domain.usecase.auth.ResendActivationUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
 import com.example.uniride.domain.validation.EmailValidationResult
 import com.example.uniride.domain.validation.EmailValidator
 import com.example.uniride.presentation.auth.components.messageRes
 import com.example.uniride.presentation.common.messageRes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,12 +25,12 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /** A2 Login ViewModel (RF01). */
 @HiltViewModel
 class LoginViewModel @Inject constructor(
     private val loginUseCase: LoginUseCase,
+    private val resendActivationUseCase: ResendActivationUseCase,
     observeConnectivity: ObserveConnectivityUseCase,
 ) : ViewModel() {
 
@@ -69,6 +72,29 @@ class LoginViewModel @Inject constructor(
                 if (it.password.isEmpty()) it.copy(passwordErrorRes = R.string.auth_error_password_blank) else it
             }
             LoginAction.Submit -> submit()
+            LoginAction.ResendActivation -> resendActivation()
+        }
+    }
+
+    /** A2d: the mail is sent from here; only when it went out does the user move on to A5. */
+    private fun resendActivation() {
+        val current = formState.value
+        if (current.isResendingActivation || current.isSubmitting) return
+
+        formState.update { it.copy(isResendingActivation = true) }
+        viewModelScope.launch {
+            when (val result = resendActivationUseCase(current.email)) {
+                ResendActivationResult.Sent -> {
+                    formState.update { it.copy(isResendingActivation = false) }
+                    _effects.send(LoginEffect.NavigateToCheckEmail(EmailValidator.normalize(current.email)))
+                }
+                is ResendActivationResult.InvalidEmail -> formState.update {
+                    it.copy(isResendingActivation = false, emailErrorRes = result.error.messageRes(), notice = null)
+                }
+                is ResendActivationResult.Failed -> formState.update {
+                    it.copy(isResendingActivation = false, notice = LoginNotice.NotActivated(result.error.messageRes()))
+                }
+            }
         }
     }
 
@@ -121,7 +147,7 @@ class LoginViewModel @Inject constructor(
                     it.copy(
                         isSubmitting = false,
                         isEmailVerified = true,
-                        notice = LoginNotice.NotActivated,
+                        notice = LoginNotice.NotActivated(),
                     )
                 }
                 is LoginResult.Failed -> formState.update {

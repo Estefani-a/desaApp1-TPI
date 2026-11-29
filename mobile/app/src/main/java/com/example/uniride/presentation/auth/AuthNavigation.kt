@@ -28,11 +28,12 @@ data object LoginRoute
 data object RegisterRoute
 
 /**
- * A5 Verificá tu correo after registering or when resending activation (CONVENCIONES §7.6).
- * With [resendOnOpen] (from A2d) the screen sends the activation mail again as soon as it opens.
+ * A5 Verificá tu correo after registering, or after the activation mail was sent again from A2d
+ * (CONVENCIONES §7.6). It only carries the [email]: whoever navigates here has already sent the mail,
+ * so the screen starts its countdown to send it again.
  */
 @Serializable
-data class CheckEmailRoute(val email: String = "", val resendOnOpen: Boolean = false)
+data class CheckEmailRoute(val email: String = "")
 
 /** A7 Recuperar contraseña (and A8, the same destination once the mail is sent): asks for the email. */
 @Serializable
@@ -53,16 +54,16 @@ data class ActivateAccountRoute(val activationCode: String)
 typealias LoginContent = @Composable (
     onForgotPasswordClick: () -> Unit,
     onRegisterClick: () -> Unit,
-    onResendActivationClick: (email: String) -> Unit,
+    onActivationResent: (email: String) -> Unit,
     onLoginSuccess: () -> Unit,
 ) -> Unit
 
 val DefaultLoginContent: LoginContent =
-    { onForgotPasswordClick, onRegisterClick, onResendActivationClick, onLoginSuccess ->
+    { onForgotPasswordClick, onRegisterClick, onActivationResent, onLoginSuccess ->
         LoginScreenRoute(
             onForgotPasswordClick = onForgotPasswordClick,
             onRegisterClick = onRegisterClick,
-            onResendActivationClick = onResendActivationClick,
+            onActivationResent = onActivationResent,
             onLoginSuccess = onLoginSuccess,
         )
     }
@@ -76,8 +77,8 @@ fun NavGraphBuilder.authGraph(
             loginContent(
                 { navController.navigate(ForgotPasswordRoute) },
                 { navController.navigate(RegisterRoute) },
-                // A2d: "Reenviar enlace" opens A5 and sends the mail again
-                { email -> navController.navigate(CheckEmailRoute(email = email, resendOnOpen = true)) },
+                // A2d: "Reenviar enlace" sends the mail from the login and then opens A5
+                { email -> navController.navigate(CheckEmailRoute(email = email)) },
                 { navController.navigateToMain() },
             )
         }

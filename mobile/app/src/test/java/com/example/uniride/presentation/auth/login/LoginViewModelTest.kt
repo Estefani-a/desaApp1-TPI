@@ -2,34 +2,40 @@ package com.example.uniride.presentation.auth.login
 
 import app.cash.turbine.test
 import com.example.uniride.R
+import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
 import com.example.uniride.domain.repository.LoginOutcome
 import com.example.uniride.domain.usecase.auth.LoginUseCase
+import com.example.uniride.domain.usecase.auth.ResendActivationUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
+import com.example.uniride.fake.FakeAccountRepository
 import com.example.uniride.fake.FakeNetworkMonitor
 import com.example.uniride.fake.FakeSessionRepository
 import com.example.uniride.fake.MainDispatcherRule
 import com.example.uniride.presentation.common.messageRes
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.runTest
 
 class LoginViewModelTest {
 
     @get:Rule
     val mainDispatcherRule = MainDispatcherRule()
 
+    private val accountRepo = FakeAccountRepository()
+
     @Test
     fun `login rechaza correo no institucional y clave vacia sin llamar al repositorio`() = runTest {
         val sessionRepo = FakeSessionRepository()
         val vm = LoginViewModel(
             loginUseCase = LoginUseCase(sessionRepo),
+            resendActivationUseCase = ResendActivationUseCase(accountRepo),
             observeConnectivity = ObserveConnectivityUseCase(FakeNetworkMonitor(true)),
         )
 
@@ -49,6 +55,7 @@ class LoginViewModelTest {
         val sessionRepo = FakeSessionRepository()
         val vm = LoginViewModel(
             loginUseCase = LoginUseCase(sessionRepo),
+            resendActivationUseCase = ResendActivationUseCase(accountRepo),
             observeConnectivity = ObserveConnectivityUseCase(FakeNetworkMonitor(true)),
         )
 
@@ -69,6 +76,7 @@ class LoginViewModelTest {
         }
         val vm = LoginViewModel(
             loginUseCase = LoginUseCase(sessionRepo),
+            resendActivationUseCase = ResendActivationUseCase(accountRepo),
             observeConnectivity = ObserveConnectivityUseCase(FakeNetworkMonitor(false)),
         )
 
@@ -93,6 +101,7 @@ class LoginViewModelTest {
         }
         val vm = LoginViewModel(
             loginUseCase = LoginUseCase(sessionRepo),
+            resendActivationUseCase = ResendActivationUseCase(accountRepo),
             observeConnectivity = ObserveConnectivityUseCase(FakeNetworkMonitor(true)),
         )
 
@@ -102,7 +111,7 @@ class LoginViewModelTest {
         vm.onAction(LoginAction.Submit)
 
         val state = vm.uiState.first()
-        assertEquals(LoginNotice.NotActivated, state.notice)
+        assertEquals(LoginNotice.NotActivated(), state.notice)
         assertEquals("Secreta123", state.password)
         collector.cancel()
     }
@@ -114,6 +123,7 @@ class LoginViewModelTest {
         }
         val vm = LoginViewModel(
             loginUseCase = LoginUseCase(sessionRepo),
+            resendActivationUseCase = ResendActivationUseCase(accountRepo),
             observeConnectivity = ObserveConnectivityUseCase(FakeNetworkMonitor(false)),
         )
 
@@ -215,6 +225,52 @@ class LoginViewModelTest {
 
     private fun newViewModel(sessionRepo: FakeSessionRepository) = LoginViewModel(
         loginUseCase = LoginUseCase(sessionRepo),
+        resendActivationUseCase = ResendActivationUseCase(accountRepo),
         observeConnectivity = ObserveConnectivityUseCase(FakeNetworkMonitor(true)),
     )
+
+    @Test
+    fun `reenviar el enlace manda el correo desde el login y despues abre A5`() = runTest {
+        val vm = newViewModel(FakeSessionRepository())
+
+        vm.effects.test {
+            vm.onAction(LoginAction.EmailChanged("  PENDIENTE@UADE.EDU.AR "))
+            vm.onAction(LoginAction.ResendActivation)
+
+            assertEquals(LoginEffect.NavigateToCheckEmail("pendiente@uade.edu.ar"), awaitItem())
+        }
+        assertEquals("pendiente@uade.edu.ar", accountRepo.lastResendEmail)
+        assertEquals(1, accountRepo.resendCalls)
+    }
+
+    @Test
+    fun `si el reenvio falla no abre A5 y deja reintentar con el motivo`() = runTest {
+        accountRepo.resendResult = AppResult.Failure(DataError.NO_CONNECTION)
+        val vm = newViewModel(FakeSessionRepository())
+        val collector = backgroundScope.launch { vm.uiState.collect {} }
+
+        vm.effects.test {
+            vm.onAction(LoginAction.EmailChanged("pendiente@uade.edu.ar"))
+            vm.onAction(LoginAction.ResendActivation)
+
+            expectNoEvents()
+        }
+        val state = vm.uiState.first()
+        assertEquals(LoginNotice.NotActivated(DataError.NO_CONNECTION.messageRes()), state.notice)
+        assertFalse(state.isResendingActivation)
+        collector.cancel()
+    }
+
+    @Test
+    fun `reenviar con un correo fuera del dominio marca el campo y no manda nada`() = runTest {
+        val vm = newViewModel(FakeSessionRepository())
+        val collector = backgroundScope.launch { vm.uiState.collect {} }
+
+        vm.onAction(LoginAction.EmailChanged("alumno@gmail.com"))
+        vm.onAction(LoginAction.ResendActivation)
+
+        assertEquals(R.string.auth_error_email_domain, vm.uiState.first().emailErrorRes)
+        assertEquals(0, accountRepo.resendCalls)
+        collector.cancel()
+    }
 }
