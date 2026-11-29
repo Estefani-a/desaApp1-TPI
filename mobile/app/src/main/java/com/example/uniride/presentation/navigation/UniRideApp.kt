@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.core.util.Consumer
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -43,6 +44,8 @@ import com.example.uniride.presentation.mytrips.DefaultMyTripsContent
 import com.example.uniride.presentation.mytrips.MyTripsContent
 import com.example.uniride.presentation.profile.DefaultProfileContent
 import com.example.uniride.presentation.profile.ProfileContent
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 
 /**
  * Entry of the app: reads the session and the mode from [AppViewModel] and draws [UniRideApp].
@@ -80,6 +83,7 @@ fun UniRideAppRoute(
         modifier = modifier,
         startDestination = if (startsLoggedIn) MainGraphRoute else AuthGraphRoute,
         navController = navController,
+        messages = viewModel.messages,
     )
 
     // Here, after the NavHost: a push read while the session loaded waits until the graph exists
@@ -97,6 +101,7 @@ fun UniRideAppRoute(
  * Choosing a mode keeps the tab: the same tab shows the screens of the other mode.
  *
  * @param userName full name of the user, for the initials of the Perfil tab
+ * @param messages what ViewModels post with `AppMessages` to be shown in the snackbar of the shell
  * @param passengerHome, [driverHome], [myTripsContent], [loginContent] and [profileContent] only exist so
  * instrumented tests, which have no Hilt, can replace Hilt-backed screens with plain composables;
  * the app uses the defaults.
@@ -115,6 +120,7 @@ fun UniRideApp(
     myTripsContent: MyTripsContent = DefaultMyTripsContent,
     loginContent: LoginContent = DefaultLoginContent,
     profileContent: ProfileContent = DefaultProfileContent,
+    messages: Flow<Int> = emptyFlow(),
 ) {
     val currentDestination = navController.currentBackStackEntryAsState().value?.destination
     val currentTab = currentDestination?.topLevelDestination()
@@ -135,6 +141,8 @@ fun UniRideApp(
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val appSnackbar = remember(snackbarHostState, scope) { AppSnackbar(snackbarHostState, scope) }
+    val resources = LocalResources.current
+    LaunchedEffect(messages) { messages.collect { appSnackbar.show(resources.getString(it)) } }
 
     Scaffold(
         modifier = modifier,

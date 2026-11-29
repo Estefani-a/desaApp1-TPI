@@ -4,13 +4,13 @@ import app.cash.turbine.test
 import com.example.uniride.R
 import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
+import com.example.uniride.domain.model.Campus
+import com.example.uniride.domain.model.CampusCode
 import com.example.uniride.domain.model.DomainFixtures.DRIVER_ID
 import com.example.uniride.domain.model.DomainFixtures.PASSENGER_ID
 import com.example.uniride.domain.model.DomainFixtures.TRIP_ID
 import com.example.uniride.domain.model.DomainFixtures.reservation
 import com.example.uniride.domain.model.DomainFixtures.trip
-import com.example.uniride.domain.model.Campus
-import com.example.uniride.domain.model.CampusCode
 import com.example.uniride.domain.model.Participant
 import com.example.uniride.domain.model.ReservationId
 import com.example.uniride.domain.model.ReservationRejection
@@ -29,10 +29,8 @@ import com.example.uniride.fake.FakeNetworkMonitor
 import com.example.uniride.fake.FakeReservationRepository
 import com.example.uniride.fake.FakeTripRepository
 import com.example.uniride.fake.MainDispatcherRule
+import com.example.uniride.presentation.common.AppMessages
 import com.example.uniride.presentation.common.ContentState
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -43,6 +41,10 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 
 /** C4 Panel del conductor (RF04). "Now" is 2026-11-20 18:00 and the trip leaves at 22:15. */
 class DriverPanelViewModelTest {
@@ -61,6 +63,7 @@ class DriverPanelViewModelTest {
         campuses.value = listOf(Campus(CampusCode("MONSERRAT"), "Sede Monserrat", emptyList()))
     }
     private val network = FakeNetworkMonitor(initialOnline = true)
+    private val appMessages = AppMessages()
 
     private fun TestScope.viewModel(): DriverPanelViewModel {
         val viewModel = DriverPanelViewModel(
@@ -72,6 +75,7 @@ class DriverPanelViewModelTest {
             respondToRequest = RespondToRequestUseCase(trips, reservations, clock),
             finishTrip = FinishTripUseCase(trips),
             dismissRejection = DismissReservationRejectionUseCase(reservations),
+            appMessages = appMessages,
         )
         // uiState is WhileSubscribed: someone has to collect it, like the screen does
         backgroundScope.launch(mainDispatcherRule.testDispatcher) { viewModel.uiState.collect {} }
@@ -237,12 +241,22 @@ class DriverPanelViewModelTest {
 
         viewModel.effects.test {
             viewModel.onAction(DriverPanelAction.ConfirmFinish)
-            assertEquals(DriverPanelEffect.ShowMessage(R.string.driver_panel_finished), awaitItem())
             assertEquals(DriverPanelEffect.TripFinished, awaitItem())
         }
         assertEquals(listOf(TRIP_ID), trips.finishedTrips)
         assertFalse(viewModel.uiState.value.isConfirmingFinish)
         assertFalse(viewModel.uiState.value.isFinishing)
+    }
+
+    @Test
+    fun `finalizar manda Viaje finalizado al shell y no a la pantalla que puede irse`() = runTest(mainDispatcherRule.testDispatcher) {
+        trips.trips.value = listOf(trip(status = TripStatus.COMPLETO, availableSeats = 0))
+        val viewModel = viewModel()
+        viewModel.onAction(DriverPanelAction.AskFinish)
+
+        viewModel.onAction(DriverPanelAction.ConfirmFinish)
+
+        assertEquals(R.string.driver_panel_finished, appMessages.messages.first())
     }
 
     @Test

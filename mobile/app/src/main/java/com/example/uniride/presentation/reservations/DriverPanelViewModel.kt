@@ -18,6 +18,7 @@ import com.example.uniride.domain.usecase.reservation.RefreshDriverPanelUseCase
 import com.example.uniride.domain.usecase.reservation.ReservationChangeResult
 import com.example.uniride.domain.usecase.reservation.RespondToRequestUseCase
 import com.example.uniride.domain.usecase.trip.FinishTripUseCase
+import com.example.uniride.presentation.common.AppMessages
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
@@ -56,6 +57,7 @@ class DriverPanelViewModel @AssistedInject constructor(
     private val respondToRequest: RespondToRequestUseCase,
     private val finishTrip: FinishTripUseCase,
     private val dismissRejection: DismissReservationRejectionUseCase,
+    private val appMessages: AppMessages,
 ) : ViewModel() {
 
     @AssistedFactory
@@ -148,7 +150,9 @@ class DriverPanelViewModel @AssistedInject constructor(
             try {
                 when (val result = finishTrip(tripId)) {
                     is AppResult.Success -> {
-                        send(DriverPanelEffect.ShowMessage(R.string.driver_panel_finished))
+                        // To the shell and not to this screen: in the Inicio the finished trip leaves the
+                        // list and this ViewModel is replaced before an effect would be read
+                        appMessages.post(R.string.driver_panel_finished)
                         send(DriverPanelEffect.TripFinished)
                     }
                     is AppResult.Failure -> send(DriverPanelEffect.ShowMessage(result.error.messageRes()))

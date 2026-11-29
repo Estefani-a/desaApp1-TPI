@@ -7,6 +7,7 @@ import com.example.uniride.domain.usecase.auth.ObserveIsLoggedInUseCase
 import com.example.uniride.domain.usecase.mode.ObserveCurrentAppModeUseCase
 import com.example.uniride.domain.usecase.mode.SetAppModeUseCase
 import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
+import com.example.uniride.presentation.common.AppMessages
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
@@ -32,10 +33,14 @@ class AppViewModel @Inject constructor(
     observeCurrentUser: ObserveCurrentUserUseCase,
     observeCurrentAppMode: ObserveCurrentAppModeUseCase,
     private val setAppMode: SetAppModeUseCase,
+    appMessages: AppMessages,
 ) : ViewModel() {
 
     private val _effects = Channel<AppEffect>(Channel.BUFFERED)
     val effects: Flow<AppEffect> = _effects.receiveAsFlow()
+
+    /** Messages ViewModels post for the snackbar of the shell (see [AppMessages]). */
+    val messages: Flow<Int> = appMessages.messages
 
     private val pendingPush = MutableStateFlow<PushDestination?>(null)
 

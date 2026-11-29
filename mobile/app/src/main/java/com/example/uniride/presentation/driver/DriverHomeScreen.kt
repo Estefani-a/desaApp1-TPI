@@ -122,7 +122,14 @@ fun DriverHomeRoute(
         }
     }
 
-    // One panel per trip: when the next trip changes (finished, a new one is first) it is another one
+    // One panel per trip: when the next trip changes (finished, a new one is first) it is another one.
+    //
+    // Known limitation: `hiltViewModel(key = tripId)` stores each panel ViewModel in the owner of this
+    // destination, and nothing removes the ones of trips that already left the list (there is no API to
+    // clear a single key). They stay idle until the Inicio is popped: the flows of a ViewModel stop 5 s
+    // after nobody collects them (WhileSubscribed), so what stays is a few small objects per trip the
+    // driver handled in one session. A single ViewModel that changes its trip would avoid it, but it
+    // would reset the overlays and the refresh state on every change; not worth it here.
     val nextTripId = state.nextTrip?.id?.value
     val panelViewModel = nextTripId?.let { driverPanelViewModel(it) }
     val panelState = panelViewModel?.let {

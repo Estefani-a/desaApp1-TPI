@@ -1,6 +1,7 @@
 package com.example.uniride.presentation.navigation
 
 import app.cash.turbine.test
+import com.example.uniride.R
 import com.example.uniride.data.datastore.AppModeDataStore
 import com.example.uniride.domain.model.AppMode
 import com.example.uniride.domain.model.PreferredMode
@@ -9,22 +10,23 @@ import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.model.User
 import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.model.Vehicle
+import com.example.uniride.domain.usecase.auth.ObserveIsLoggedInUseCase
 import com.example.uniride.domain.usecase.mode.ObserveCurrentAppModeUseCase
 import com.example.uniride.domain.usecase.mode.SetAppModeUseCase
-import com.example.uniride.domain.usecase.auth.ObserveIsLoggedInUseCase
 import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
 import com.example.uniride.fake.FakeProfileRepository
 import com.example.uniride.fake.FakeSessionRepository
 import com.example.uniride.fake.InMemoryPreferencesDataStore
 import com.example.uniride.fake.MainDispatcherRule
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runTest
+import com.example.uniride.presentation.common.AppMessages
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Rule
 import org.junit.Test
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 
 /** Shell of the app (G3): session, mode selector and the modes the profile allows. */
 class AppViewModelTest {
@@ -35,6 +37,7 @@ class AppViewModelTest {
     private val session = FakeSessionRepository()
     private val profiles = FakeProfileRepository()
     private val appModes = AppModeDataStore(InMemoryPreferencesDataStore())
+    private val appMessages = AppMessages()
 
     private fun user(preferredMode: PreferredMode, withVehicle: Boolean) = User(
         id = UserId("user-1"),
@@ -55,6 +58,7 @@ class AppViewModelTest {
             observeCurrentUser = ObserveCurrentUserUseCase(profiles),
             observeCurrentAppMode = ObserveCurrentAppModeUseCase(appModes, profiles),
             setAppMode = SetAppModeUseCase(appModes),
+            appMessages = appMessages,
         )
         // uiState is WhileSubscribed: someone has to collect it, like the screen does
         backgroundScope.launch(mainDispatcherRule.testDispatcher) { viewModel.uiState.collect {} }
@@ -156,6 +160,15 @@ class AppViewModelTest {
         profiles.currentUser.value = user(PreferredMode.PASAJERO, withVehicle = false)
 
         assertEquals("Lucía Fernández", viewModel().uiState.value.userName)
+    }
+
+    @Test
+    fun `los mensajes que publican los ViewModels llegan al shell`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+
+        appMessages.post(R.string.driver_panel_finished)
+
+        assertEquals(R.string.driver_panel_finished, viewModel.messages.first())
     }
 
     @Test
