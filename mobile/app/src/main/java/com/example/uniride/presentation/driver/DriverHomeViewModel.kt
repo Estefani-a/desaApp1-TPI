@@ -19,6 +19,10 @@ import com.example.uniride.presentation.common.firstNameOf
 import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalTime
+import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,9 +33,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.time.LocalTime
-import javax.inject.Inject
 
 /**
  * Inicio del conductor (RF02, RF04): C1 or, with a published trip, C4/C6. The list always comes
@@ -68,6 +69,7 @@ class DriverHomeViewModel @Inject constructor(
             trips = trips,
             pendingTripIds = pendingIds,
             campusNames = campuses.associate { it.code to it.name },
+            today = LocalDate.now(clock),
         )
     }
 

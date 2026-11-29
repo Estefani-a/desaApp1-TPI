@@ -34,6 +34,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.uniride.R
 import com.example.uniride.domain.model.Participant
+import com.example.uniride.domain.model.PassengerTripStage
 import com.example.uniride.domain.model.Reservation
 import com.example.uniride.domain.model.ReservationId
 import com.example.uniride.domain.model.ReservationRejection
@@ -54,9 +55,9 @@ import com.example.uniride.presentation.common.PrimaryButton
 import com.example.uniride.presentation.common.RejectionNotice
 import com.example.uniride.presentation.common.SecondaryButton
 import com.example.uniride.presentation.common.StatusChip
-import com.example.uniride.presentation.common.StatusTone
-import com.example.uniride.presentation.common.TripProgressStep
 import com.example.uniride.presentation.common.TripProgressStepper
+import com.example.uniride.presentation.common.chipRes
+import com.example.uniride.presentation.common.chipTone
 import com.example.uniride.presentation.common.dateLabel
 import com.example.uniride.presentation.common.firstNameOf
 import com.example.uniride.presentation.common.formatMoney
@@ -129,14 +130,13 @@ fun activeTripSlot(
     content: PassengerHomeContent,
     isCancelling: Boolean,
     onAction: (PassengerHomeAction) -> Unit,
-    today: LocalDate = LocalDate.now(BusinessZone),
 ): ActiveTripSlot = ActiveTripSlot(
-    titleRes = if (content.myTrip.trip.schedule.departureDate == today) {
+    titleRes = if (content.myTrip.trip.schedule.departureDate == content.today) {
         R.string.passenger_home_today_trip
     } else {
         R.string.passenger_home_next_trip
     },
-    otherTripsTitleRes = if (content.kind.isEnded) R.string.feed_other_trips else R.string.feed_meanwhile,
+    otherTripsTitleRes = if (content.stage.isEnded) R.string.feed_other_trips else R.string.feed_meanwhile,
     items = {
         activeTripItems(content, isCancelling, onAction)
     },
@@ -175,49 +175,58 @@ fun ActiveTripCard(
 ) {
     val myTrip = content.myTrip
     val trip = myTrip.trip
-    val kind = content.kind
+    val stage = content.stage
     val departure = formatTime(trip.schedule.departureTime)
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        border = BorderStroke(1.5.dp, if (kind.isEnded) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.primary),
+        border = BorderStroke(1.5.dp, if (stage.isEnded) MaterialTheme.colorScheme.outlineVariant else MaterialTheme.colorScheme.primary),
         shape = MaterialTheme.shapes.medium,
         modifier = modifier.fillMaxWidth(),
     ) {
         Column(modifier = Modifier.padding(Dimens.SpaceL), verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
             StatusLine(content)
             Text(
-                text = when (kind) {
-                    ActiveTripKind.PENDING -> stringResource(R.string.passenger_home_waiting_for, firstNameOf(trip.driver.displayName).orEmpty())
-                    ActiveTripKind.CONFIRMED -> if (trip.schedule.departureDate == LocalDate.now(BusinessZone)) {
-                        stringResource(R.string.passenger_home_you_have_a_seat, departure)
-                    } else {
-                        stringResource(
-                            R.string.passenger_home_you_have_a_seat_on,
-                            formatShortDate(trip.schedule.departureDate),
-                            departure,
-                        )
-                    }
-                    ActiveTripKind.REJECTED -> stringResource(R.string.passenger_home_rejected_title)
-                    ActiveTripKind.CANCELLED -> stringResource(R.string.passenger_home_cancelled_card_title)
+                text = when (stage) {
+                    PassengerTripStage.REJECTED -> stringResource(R.string.passenger_home_rejected_title)
+                    // The trip the driver cancelled; a reservation the passenger cancelled never gets here
+                    PassengerTripStage.TRIP_CANCELLED, PassengerTripStage.CANCELLED ->
+                        stringResource(R.string.passenger_home_cancelled_card_title)
+                    PassengerTripStage.CONFIRMED, PassengerTripStage.IN_TRIP, PassengerTripStage.FINISHED ->
+                        if (trip.schedule.departureDate == content.today) {
+                            stringResource(R.string.passenger_home_you_have_a_seat, departure)
+                        } else {
+                            stringResource(
+                                R.string.passenger_home_you_have_a_seat_on,
+                                formatShortDate(trip.schedule.departureDate),
+                                departure,
+                            )
+                        }
+                    PassengerTripStage.PENDING, PassengerTripStage.NONE ->
+                        stringResource(R.string.passenger_home_waiting_for, firstNameOf(trip.driver.displayName).orEmpty())
                 },
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.semantics { heading() },
             )
-            when (kind) {
-                ActiveTripKind.REJECTED -> BodyText(stringResource(R.string.passenger_home_rejected_message, departure))
-                ActiveTripKind.CANCELLED -> BodyText(stringResource(R.string.passenger_home_cancelled_message))
-                else -> TripProgressStepper(current = content.step)
+            when (stage) {
+                PassengerTripStage.REJECTED -> BodyText(stringResource(R.string.passenger_home_rejected_message, departure))
+                PassengerTripStage.TRIP_CANCELLED, PassengerTripStage.CANCELLED ->
+                    BodyText(stringResource(R.string.passenger_home_cancelled_message))
+                else -> content.step?.let { TripProgressStepper(current = it) }
             }
-            if (kind == ActiveTripKind.CONFIRMED) {
+            if (stage.hasSeat) {
                 VehicleRow(trip.vehicle)
                 DriverRow(trip = trip, onAction = onAction)
             } else {
-                TripSummary(trip = trip, campusName = content.campusName)
+                TripSummary(trip = trip, campusName = content.campusName, today = content.today)
             }
-            ActiveTripButtons(kind = kind, isCancelling = isCancelling, onAction = onAction)
+            ActiveTripButtons(stage = stage, isCancelling = isCancelling, onAction = onAction)
         }
     }
 }
+
+/** The card shows the vehicle and the driver with the contact: the seat is confirmed (B5). */
+private val PassengerTripStage.hasSeat: Boolean
+    get() = this == PassengerTripStage.CONFIRMED || this == PassengerTripStage.IN_TRIP || this == PassengerTripStage.FINISHED
 
 @Composable
 private fun BodyText(text: String) {
@@ -228,27 +237,23 @@ private fun BodyText(text: String) {
 @Composable
 private fun StatusLine(content: PassengerHomeContent) {
     val myTrip = content.myTrip
-    val kind = content.kind
-    val (chipText, tone) = when (kind) {
-        ActiveTripKind.PENDING -> stringResource(R.string.passenger_home_chip_pending) to StatusTone.WARNING
-        ActiveTripKind.CONFIRMED -> stringResource(R.string.passenger_home_chip_confirmed) to StatusTone.POSITIVE
-        ActiveTripKind.REJECTED -> stringResource(R.string.passenger_home_chip_rejected) to StatusTone.NEGATIVE
-        ActiveTripKind.CANCELLED -> stringResource(R.string.passenger_home_chip_cancelled) to StatusTone.NEGATIVE
-    }
+    val stage = content.stage
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS), verticalAlignment = Alignment.CenterVertically) {
-            StatusChip(text = chipText, tone = tone)
+            val chipRes = stage.chipRes
+            val tone = stage.chipTone
+            if (chipRes != null && tone != null) StatusChip(text = stringResource(chipRes), tone = tone)
             if (myTrip.isPendingSync) PendingSyncChip()
         }
-        when (kind) {
-            ActiveTripKind.PENDING -> MutedLabel(
+        when {
+            stage == PassengerTripStage.PENDING -> MutedLabel(
                 stringResource(R.string.passenger_home_sent_at, formatTime(myTrip.reservation.reservedAt.atZone(BusinessZone).toLocalTime())),
             )
-            ActiveTripKind.CONFIRMED -> Row(
+            stage.hasSeat -> Row(
                 horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceXs),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -272,11 +277,11 @@ private fun MutedLabel(text: String) {
 
 /** "22:15  Sede Monserrat → Caballito / Hoy · $2.500 por asiento". */
 @Composable
-private fun TripSummary(trip: Trip, campusName: String?) {
+private fun TripSummary(trip: Trip, campusName: String?, today: LocalDate) {
     val campus = campusName ?: trip.campus.value
     val neighborhood = trip.route.destinationNeighborhood
     val (origin, destination) = trip.route.originAndDestination(atCampus = campus, atNeighborhood = neighborhood)
-    val day = dateLabel(trip.schedule.departureDate)
+    val day = dateLabel(trip.schedule.departureDate, today)
     val meta = if (trip.contributionPerSeat > 0) {
         stringResource(R.string.passenger_home_trip_meta, day, formatMoney(trip.contributionPerSeat))
     } else {
@@ -375,26 +380,27 @@ private fun DriverRow(trip: Trip, onAction: (PassengerHomeAction) -> Unit) {
 }
 
 @Composable
-private fun ActiveTripButtons(kind: ActiveTripKind, isCancelling: Boolean, onAction: (PassengerHomeAction) -> Unit) {
-    when (kind) {
-        ActiveTripKind.PENDING -> Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS)) {
-            SecondaryButton(
-                text = stringResource(R.string.passenger_home_cancel),
-                onClick = { onAction(PassengerHomeAction.AskCancel) },
-                isLoading = isCancelling,
-                modifier = Modifier.weight(1f),
-            )
-            PrimaryButton(
-                text = stringResource(R.string.passenger_home_view_trip),
-                onClick = { onAction(PassengerHomeAction.OpenMyTrip) },
-                modifier = Modifier.weight(1f),
-            )
-        }
-        ActiveTripKind.CONFIRMED -> PrimaryButton(
+private fun ActiveTripButtons(stage: PassengerTripStage, isCancelling: Boolean, onAction: (PassengerHomeAction) -> Unit) {
+    when {
+        stage == PassengerTripStage.PENDING || stage == PassengerTripStage.NONE ->
+            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS)) {
+                SecondaryButton(
+                    text = stringResource(R.string.passenger_home_cancel),
+                    onClick = { onAction(PassengerHomeAction.AskCancel) },
+                    isLoading = isCancelling,
+                    modifier = Modifier.weight(1f),
+                )
+                PrimaryButton(
+                    text = stringResource(R.string.passenger_home_view_trip),
+                    onClick = { onAction(PassengerHomeAction.OpenMyTrip) },
+                    modifier = Modifier.weight(1f),
+                )
+            }
+        stage.hasSeat -> PrimaryButton(
             text = stringResource(R.string.passenger_home_view_my_trip),
             onClick = { onAction(PassengerHomeAction.OpenMyTrip) },
         )
-        ActiveTripKind.REJECTED, ActiveTripKind.CANCELLED -> PrimaryButton(
+        else -> PrimaryButton(
             text = stringResource(R.string.passenger_home_find_other),
             onClick = { onAction(PassengerHomeAction.DismissEnded) },
         )
@@ -438,8 +444,8 @@ private val previewMyTrip = MyTrip(
     rejection = null,
 )
 
-private fun previewContent(myTrip: MyTrip, step: TripProgressStep = TripProgressStep.REQUESTED) =
-    PassengerHomeContent(myTrip, "Sede Monserrat", step)
+private fun previewContent(myTrip: MyTrip) =
+    PassengerHomeContent(myTrip, "Sede Monserrat", today = PreviewData.trip.schedule.departureDate)
 
 @Preview(showBackground = true, name = "B4 pendiente")
 @Composable
@@ -455,7 +461,7 @@ private fun ActiveTripConfirmedPreview() {
     val myTrip = previewMyTrip.copy(reservation = previewMyTrip.reservation.copy(status = ReservationStatus.ACEPTADA))
     UniRideTheme {
         ActiveTripCard(
-            content = previewContent(myTrip, TripProgressStep.CONFIRMED),
+            content = previewContent(myTrip),
             onAction = {},
             modifier = Modifier.padding(Dimens.SpaceL),
         )

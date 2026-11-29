@@ -10,6 +10,7 @@ import com.example.uniride.domain.model.DomainFixtures.PASSENGER_ID
 import com.example.uniride.domain.model.DomainFixtures.TRIP_ID
 import com.example.uniride.domain.model.DomainFixtures.reservation
 import com.example.uniride.domain.model.DomainFixtures.trip
+import com.example.uniride.domain.model.PassengerTripStage
 import com.example.uniride.domain.model.ReservationId
 import com.example.uniride.domain.model.ReservationRejection
 import com.example.uniride.domain.model.ReservationStatus
@@ -27,9 +28,6 @@ import com.example.uniride.fake.FakeTripRepository
 import com.example.uniride.fake.MainDispatcherRule
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.TripProgressStep
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -39,6 +37,9 @@ import org.junit.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 
 /** Start of the passenger (RF04) with the offline scenarios of 12.1. */
 class PassengerHomeViewModelTest {
@@ -157,7 +158,7 @@ class PassengerHomeViewModelTest {
 
         val content = viewModel().content()
 
-        assertEquals(ActiveTripKind.PENDING, content.kind)
+        assertEquals(PassengerTripStage.PENDING, content.stage)
         assertEquals(TripProgressStep.REQUESTED, content.step)
     }
 
@@ -167,7 +168,7 @@ class PassengerHomeViewModelTest {
 
         val content = viewModel().content()
 
-        assertEquals(ActiveTripKind.CONFIRMED, content.kind)
+        assertEquals(PassengerTripStage.CONFIRMED, content.stage)
         assertEquals(TripProgressStep.CONFIRMED, content.step)
     }
 
@@ -184,7 +185,7 @@ class PassengerHomeViewModelTest {
         reservations.reservations.value = listOf(reservation(ReservationStatus.RECHAZADA))
         val viewModel = viewModel()
 
-        assertEquals(ActiveTripKind.REJECTED, viewModel.content().kind)
+        assertEquals(PassengerTripStage.REJECTED, viewModel.content().stage)
 
         viewModel.onAction(PassengerHomeAction.DismissEnded)
 
@@ -196,7 +197,7 @@ class PassengerHomeViewModelTest {
         trips.trips.value = listOf(trip(status = TripStatus.CANCELADO))
         reservations.reservations.value = listOf(reservation(ReservationStatus.CANCELADA))
 
-        assertEquals(ActiveTripKind.CANCELLED, viewModel().content().kind)
+        assertEquals(PassengerTripStage.TRIP_CANCELLED, viewModel().content().stage)
     }
 
     @Test

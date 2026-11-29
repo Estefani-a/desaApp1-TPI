@@ -4,6 +4,8 @@ import androidx.annotation.StringRes
 import com.example.uniride.domain.model.CampusCode
 import com.example.uniride.domain.usecase.reservation.TripDetail
 import com.example.uniride.presentation.common.ContentState
+import com.example.uniride.presentation.common.UnknownToday
+import java.time.LocalDate
 
 /** State of B3 Detalle del viaje, also used by B6 Mi viaje (RF04). */
 data class TripDetailUiState(
@@ -19,6 +21,8 @@ data class TripDetailUiState(
     val isNoSeatsConflict: Boolean = false,
     /** Name of each campus, for "Sede Monserrat" in the route; empty until they are loaded. */
     val campusNames: Map<CampusCode, String> = emptyMap(),
+    /** Today in Buenos Aires, from the clock of the ViewModel, to say "Hoy" or the date. */
+    val today: LocalDate = UnknownToday,
 )
 
 sealed interface TripDetailAction {

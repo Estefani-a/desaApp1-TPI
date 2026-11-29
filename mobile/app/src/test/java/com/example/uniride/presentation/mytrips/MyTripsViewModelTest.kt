@@ -58,6 +58,7 @@ class MyTripsViewModelTest {
             observeCampuses = ObserveCampusesUseCase(campuses),
             observeConnectivity = ObserveConnectivityUseCase(network),
             refreshMyTrips = RefreshMyTripsUseCase(trips),
+            clock = clock,
         )
         // uiState is WhileSubscribed: someone has to collect it, like the screen does
         backgroundScope.launch(mainDispatcherRule.testDispatcher) { viewModel.uiState.collect {} }

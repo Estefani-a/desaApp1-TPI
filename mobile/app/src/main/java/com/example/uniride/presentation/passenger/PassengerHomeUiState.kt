@@ -1,10 +1,12 @@
 package com.example.uniride.presentation.passenger
 
 import androidx.annotation.StringRes
-import com.example.uniride.domain.model.ReservationStatus
+import com.example.uniride.domain.model.PassengerTripStage
 import com.example.uniride.domain.usecase.reservation.MyTrip
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.TripProgressStep
+import com.example.uniride.presentation.common.step
+import java.time.LocalDate
 
 /**
  * State of the active trip on the start of the passenger (RF04, B4/B5/B7): the next trip, or
@@ -22,38 +24,14 @@ data class PassengerHomeContent(
     val myTrip: MyTrip,
     /** Name of the campus of the trip, or `null` while the campuses are not loaded. */
     val campusName: String?,
-    /** Stage of the stepper of the card. */
-    val step: TripProgressStep = TripProgressStep.REQUESTED,
+    /** Today in Buenos Aires, from the clock of the ViewModel, to say "Hoy" or the date. */
+    val today: LocalDate,
 ) {
-    val kind: ActiveTripKind get() = ActiveTripKind.of(myTrip)
-}
+    /** Same classification as Mi viaje (B6): see [PassengerTripStage]. */
+    val stage: PassengerTripStage get() = myTrip.stage
 
-/** Which card of the Figma the active trip gets. */
-enum class ActiveTripKind {
-    /** B4: the request waits for the driver. */
-    PENDING,
-
-    /** B5: the seat is confirmed. */
-    CONFIRMED,
-
-    /** B7: the driver did not accept the request. */
-    REJECTED,
-
-    /** Like B7: the driver cancelled the trip. */
-    CANCELLED,
-    ;
-
-    /** B7 and the cancelled one: the trip is over for the passenger and the card offers other trips. */
-    val isEnded: Boolean get() = this == REJECTED || this == CANCELLED
-
-    companion object {
-        fun of(myTrip: MyTrip): ActiveTripKind = when {
-            myTrip.isCancelledByDriver -> CANCELLED
-            myTrip.isRejectedByDriver -> REJECTED
-            myTrip.reservation.status == ReservationStatus.ACEPTADA -> CONFIRMED
-            else -> PENDING
-        }
-    }
+    /** Stage of the stepper of the card; `null` for the cards of a trip that is over. */
+    val step: TripProgressStep? get() = stage.step
 }
 
 sealed interface PassengerHomeAction {

@@ -1,5 +1,6 @@
 package com.example.uniride.domain.usecase.reservation
 
+import com.example.uniride.domain.model.PassengerTripStage
 import com.example.uniride.domain.model.Reservation
 import com.example.uniride.domain.model.ReservationRejection
 import com.example.uniride.domain.model.ReservationStatus
@@ -19,22 +20,18 @@ import javax.inject.Inject
 
 /** The trip the passenger is going on (B6 "Mi viaje" and the card of the start). */
 data class MyTrip(
+    /** The trip as the passenger may see it: the plate and the phone only if the seat is confirmed (RNF07). */
     val trip: Trip,
     val reservation: Reservation,
     /** The reservation changed on the phone and was not sent yet. */
     val isPendingSync: Boolean,
     /** Why the server did not accept the last change, if it did not (for example, a late cancel). */
     val rejection: ReservationRejection?,
+    /** The trip already left. */
+    val hasStarted: Boolean = false,
 ) {
-    /**
-     * The driver cancelled the whole trip (docs/API.md §5.6). No push is sent for it, so the
-     * start is where the passenger finds out.
-     */
-    val isCancelledByDriver: Boolean get() = trip.status == TripStatus.CANCELADO
-
-    /** The driver did not accept the request (B7), on a trip that is not cancelled. */
-    val isRejectedByDriver: Boolean
-        get() = reservation.status == ReservationStatus.RECHAZADA && !isCancelledByDriver
+    /** Same classification as Mi viaje (B6): the Inicio and Mi viaje never disagree about a trip. */
+    val stage: PassengerTripStage get() = PassengerTripStage.of(trip.status, reservation.status, hasStarted)
 }
 
 /**
@@ -66,7 +63,13 @@ class ObserveMyActiveTripUseCase @Inject constructor(
                     reservationRepository.observeRejections(),
                 ) { pairs, pending, rejections ->
                     pickNext(pairs)?.let { (trip, reservation) ->
-                        MyTrip(trip, reservation, reservation.id in pending, rejections[reservation.id])
+                        MyTrip(
+                            trip = trip.visibleTo(reservation.status),
+                            reservation = reservation,
+                            isPendingSync = reservation.id in pending,
+                            rejection = rejections[reservation.id],
+                            hasStarted = trip.schedule.hasDepartedAt(LocalDateTime.now(clock)),
+                        )
                     }
                 }
             }

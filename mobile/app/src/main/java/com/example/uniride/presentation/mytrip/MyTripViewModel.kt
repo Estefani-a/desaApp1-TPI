@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import com.example.uniride.R
 import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
+import com.example.uniride.domain.model.Campus
 import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
@@ -32,6 +33,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDate
 import javax.inject.Inject
 
 /**
@@ -49,6 +52,7 @@ class MyTripViewModel @Inject constructor(
     private val refreshTripDetail: RefreshTripDetailUseCase,
     private val cancelReservation: CancelReservationUseCase,
     private val dismissRejection: DismissReservationRejectionUseCase,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val tripId = TripId(checkNotNull(savedStateHandle.get<String>(TRIP_ID_KEY)) { "Falta tripId en la ruta" })
@@ -67,11 +71,10 @@ class MyTripViewModel @Inject constructor(
         observeCampuses(),
     ) { detail, isOnline, refreshStatus, formStatus, campuses ->
         MyTripUiState(
-            content = contentFor(detail, refreshStatus),
+            content = contentFor(detail, campuses, refreshStatus),
             isOffline = !isOnline,
             isConfirmingCancel = formStatus.isConfirmingCancel,
             isCancelling = formStatus.isCancelling,
-            campusNames = campuses.associate { it.code to it.name },
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MyTripUiState())
 
@@ -98,7 +101,7 @@ class MyTripViewModel @Inject constructor(
     }
 
     /** RNF07: the phone is only handed to the screen while the reservation is accepted. */
-    private fun contactPhone(): String? = currentDetail()?.contactPhone()
+    private fun contactPhone(): String? = currentDetail()?.contactPhone
 
     /**
      * B8 confirmed: the cancel is saved on the phone either way (Offline First) and the user goes
@@ -130,7 +133,7 @@ class MyTripViewModel @Inject constructor(
         }
     }
 
-    private fun currentDetail(): TripDetail? = (uiState.value.content as? ContentState.Success)?.data
+    private fun currentDetail(): TripDetail? = (uiState.value.content as? ContentState.Success)?.data?.detail
 
     private fun send(effect: MyTripEffect) {
         viewModelScope.launch { _effects.send(effect) }
@@ -160,10 +163,19 @@ class MyTripViewModel @Inject constructor(
      * The saved trip is always shown. Without it: loading until the first refresh answers, then
      * the error of the refresh, or "no encontramos el viaje" if the server does not have it either.
      */
-    private fun contentFor(detail: TripDetail?, status: RefreshStatus): ContentState<TripDetail> {
+    private fun contentFor(detail: TripDetail?, campuses: List<Campus>, status: RefreshStatus): ContentState<MyTripContent> {
         val error = status.lastError
         return when {
-            detail != null -> ContentState.Success(detail)
+            detail != null -> ContentState.Success(
+                MyTripContent(
+                    detail = detail,
+                    stage = detail.stage,
+                    isAccepted = detail.isAccepted,
+                    contactPhone = detail.contactPhone,
+                    campusName = campuses.firstOrNull { it.code == detail.trip.campus }?.name,
+                    today = LocalDate.now(clock),
+                ),
+            )
             !status.hasRefreshed || status.isRefreshing -> ContentState.Loading
             error == null || error == DataError.NOT_FOUND -> ContentState.Error(R.string.detail_not_found, canRetry = false)
             else -> error.toContentError()

@@ -34,8 +34,8 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.uniride.R
-import com.example.uniride.domain.model.CampusCode
 import com.example.uniride.domain.model.Participant
+import com.example.uniride.domain.model.PassengerTripStage
 import com.example.uniride.domain.model.Reservation
 import com.example.uniride.domain.model.ReservationId
 import com.example.uniride.domain.model.ReservationRejection
@@ -46,7 +46,6 @@ import com.example.uniride.domain.model.TripVehicle
 import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.usecase.reservation.TripDetail
 import com.example.uniride.domain.validation.SeatRequestDecision
-import com.example.uniride.presentation.common.BusinessZone
 import com.example.uniride.presentation.common.ContactButton
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.ContentStateHost
@@ -65,6 +64,8 @@ import com.example.uniride.presentation.common.StatusChip
 import com.example.uniride.presentation.common.TripProgressStepper
 import com.example.uniride.presentation.common.UniRideTopBar
 import com.example.uniride.presentation.common.VehicleCard
+import com.example.uniride.presentation.common.chipRes
+import com.example.uniride.presentation.common.chipTone
 import com.example.uniride.presentation.common.dateLabel
 import com.example.uniride.presentation.common.firstNameOf
 import com.example.uniride.presentation.common.formatMoney
@@ -73,12 +74,12 @@ import com.example.uniride.presentation.common.formatRating
 import com.example.uniride.presentation.common.formatTime
 import com.example.uniride.presentation.common.openDialer
 import com.example.uniride.presentation.common.openWhatsApp
+import com.example.uniride.presentation.common.step
 import com.example.uniride.presentation.reservations.passengerMessageRes
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
 import com.example.uniride.presentation.theme.extendedColors
 import java.time.Instant
-import java.time.LocalDate
 
 /**
  * Gets the [MyTripViewModel] and turns its effects into navigation, the dialer and WhatsApp.
@@ -140,7 +141,7 @@ fun MyTripScreen(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
-    val detail = (state.content as? ContentState.Success)?.data
+    val content = (state.content as? ContentState.Success)?.data
     Scaffold(
         modifier = modifier,
         contentWindowInsets = WindowInsets(0),
@@ -158,9 +159,8 @@ fun MyTripScreen(
                 onRetry = { onAction(MyTripAction.Refresh) },
                 modifier = Modifier.weight(1f),
             ) { loaded ->
-                MyTripContent(
-                    detail = loaded,
-                    campusName = state.campusNames[loaded.trip.campus],
+                MyTripBody(
+                    content = loaded,
                     isCancelling = state.isCancelling,
                     onAction = onAction,
                     modifier = Modifier.fillMaxSize(),
@@ -169,21 +169,21 @@ fun MyTripScreen(
         }
     }
 
-    if (state.isConfirmingCancel && detail != null) {
-        CancelDialog(detail = detail, onAction = onAction)
+    if (state.isConfirmingCancel && content != null) {
+        CancelDialog(content = content, onAction = onAction)
     }
 }
 
 @Composable
-private fun MyTripContent(
-    detail: TripDetail,
-    campusName: String?,
+private fun MyTripBody(
+    content: MyTripContent,
     isCancelling: Boolean,
     onAction: (MyTripAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val trip = detail.trip
-    val kind = detail.myTripKind()
+    val detail = content.detail
+    val trip = content.trip
+    val stage = content.stage
     Column(
         modifier = modifier
             .verticalScroll(rememberScrollState())
@@ -197,17 +197,17 @@ private fun MyTripContent(
                 onDismiss = { onAction(MyTripAction.DismissRejection) },
             )
         }
-        StatusLine(detail = detail, kind = kind)
-        kind.step?.let { TripProgressStepper(current = it) }
-        EndedNotice(kind = kind)
-        RouteCard(trip = trip, campusName = campusName, today = LocalDate.now(BusinessZone))
-        VehicleCard(vehicle = detail.visibleVehicle())
-        if (detail.isAccepted) {
-            ContactCard(driver = trip.driver, phone = detail.contactPhone(), onAction = onAction)
+        StatusLine(content)
+        stage.step?.let { TripProgressStepper(current = it) }
+        EndedNotice(stage = stage)
+        RouteCard(trip = trip, campusName = content.campusName, today = content.today)
+        VehicleCard(vehicle = trip.vehicle)
+        if (content.isAccepted) {
+            ContactCard(driver = trip.driver, phone = content.contactPhone, onAction = onAction)
         } else {
             DriverCard(driver = trip.driver)
         }
-        if (!kind.isEnded && trip.contributionPerSeat > 0) {
+        if (!stage.isEnded && trip.contributionPerSeat > 0) {
             InlineFeedbackBanner(
                 message = stringResource(R.string.my_trip_contribution_note, formatMoney(trip.contributionPerSeat)),
                 isError = false,
@@ -215,7 +215,7 @@ private fun MyTripContent(
             )
         }
         when {
-            kind.isEnded -> PrimaryButton(
+            stage.isEnded -> PrimaryButton(
                 text = stringResource(R.string.passenger_home_find_other),
                 onClick = { onAction(MyTripAction.FindOtherTrips) },
             )
@@ -226,7 +226,7 @@ private fun MyTripContent(
             ) {
                 Text(
                     text = stringResource(
-                        if (kind == MyTripKind.PENDING) R.string.passenger_home_cancel_confirm else R.string.detail_cancel_reservation,
+                        if (stage == PassengerTripStage.PENDING) R.string.passenger_home_cancel_confirm else R.string.detail_cancel_reservation,
                     ),
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -238,25 +238,30 @@ private fun MyTripContent(
 
 /** Chip of the state on the left and "Hoy · 22:15" on the right, as the top of B6. */
 @Composable
-private fun StatusLine(detail: TripDetail, kind: MyTripKind) {
-    val schedule = detail.trip.schedule
+private fun StatusLine(content: MyTripContent) {
+    val schedule = content.trip.schedule
+    val stage = content.stage
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS), verticalAlignment = Alignment.CenterVertically) {
-            val chipRes = kind.chipRes
-            val tone = kind.chipTone
+            val chipRes = stage.chipRes
+            val tone = stage.chipTone
             if (chipRes != null && tone != null) {
                 StatusChip(text = stringResource(chipRes), tone = tone)
             }
-            if (detail.isPendingSync) {
+            if (content.detail.isPendingSync) {
                 PendingSyncChip()
             }
         }
         Text(
-            text = stringResource(R.string.my_trips_when, dateLabel(schedule.departureDate), formatTime(schedule.departureTime)),
+            text = stringResource(
+                R.string.my_trips_when,
+                dateLabel(schedule.departureDate, content.today),
+                formatTime(schedule.departureTime),
+            ),
             style = MaterialTheme.typography.titleSmall,
             maxLines = 1,
             softWrap = false,
@@ -266,17 +271,17 @@ private fun StatusLine(detail: TripDetail, kind: MyTripKind) {
 
 /** What happened when the trip is over for the passenger, in the style of the info box of the guide. */
 @Composable
-private fun EndedNotice(kind: MyTripKind) {
-    val (title, message) = when (kind) {
-        MyTripKind.REJECTED -> R.string.passenger_home_rejected_title to R.string.my_trip_rejected_message
-        MyTripKind.CANCELLED -> R.string.my_trip_cancelled_title to R.string.my_trip_cancelled_message
-        MyTripKind.TRIP_CANCELLED -> R.string.passenger_home_cancelled_card_title to R.string.passenger_home_cancelled_message
+private fun EndedNotice(stage: PassengerTripStage) {
+    val (title, message) = when (stage) {
+        PassengerTripStage.REJECTED -> R.string.passenger_home_rejected_title to R.string.my_trip_rejected_message
+        PassengerTripStage.CANCELLED -> R.string.my_trip_cancelled_title to R.string.my_trip_cancelled_message
+        PassengerTripStage.TRIP_CANCELLED -> R.string.passenger_home_cancelled_card_title to R.string.passenger_home_cancelled_message
         else -> return
     }
     InlineFeedbackBanner(
         title = stringResource(title),
         message = stringResource(message),
-        isError = kind != MyTripKind.CANCELLED,
+        isError = stage != PassengerTripStage.CANCELLED,
     )
 }
 
@@ -352,8 +357,8 @@ private fun ContactCard(
  * words of the Inicio: "¿Cancelar tu solicitud?".
  */
 @Composable
-private fun CancelDialog(detail: TripDetail, onAction: (MyTripAction) -> Unit) {
-    val isRequest = detail.myTripKind() == MyTripKind.PENDING
+private fun CancelDialog(content: MyTripContent, onAction: (MyTripAction) -> Unit) {
+    val isRequest = content.stage == PassengerTripStage.PENDING
     AlertDialog(
         onDismissRequest = { onAction(MyTripAction.DismissCancel) },
         title = {
@@ -362,7 +367,7 @@ private fun CancelDialog(detail: TripDetail, onAction: (MyTripAction) -> Unit) {
         text = {
             Text(
                 if (isRequest) {
-                    stringResource(R.string.passenger_home_cancel_message, firstNameOf(detail.trip.driver.displayName).orEmpty())
+                    stringResource(R.string.passenger_home_cancel_message, firstNameOf(content.trip.driver.displayName).orEmpty())
                 } else {
                     stringResource(R.string.my_trip_cancel_message)
                 },
@@ -408,21 +413,37 @@ private fun previewState(
     isOffline: Boolean = false,
     isConfirmingCancel: Boolean = false,
     rejection: ReservationRejection? = null,
-) = MyTripUiState(
-    content = ContentState.Success(
-        TripDetail(
-            trip = previewTrip.copy(status = tripStatus),
-            myReservation = status?.let(::previewReservation),
-            isDriver = false,
-            seatRequest = SeatRequestDecision.ALREADY_RESERVED,
-            hasStarted = hasStarted,
-            isPendingSync = isPendingSync,
-            rejection = rejection,
+) = previewDetail(status, tripStatus, hasStarted, isPendingSync, rejection).let { detail ->
+    MyTripUiState(
+        content = ContentState.Success(
+            MyTripContent(
+                detail = detail,
+                stage = detail.stage,
+                isAccepted = detail.isAccepted,
+                contactPhone = detail.contactPhone,
+                campusName = "Sede Monserrat",
+                today = previewTrip.schedule.departureDate,
+            ),
         ),
-    ),
-    isOffline = isOffline,
-    isConfirmingCancel = isConfirmingCancel,
-    campusNames = mapOf(CampusCode("MONSERRAT") to "Sede Monserrat"),
+        isOffline = isOffline,
+        isConfirmingCancel = isConfirmingCancel,
+    )
+}
+
+private fun previewDetail(
+    status: ReservationStatus?,
+    tripStatus: TripStatus,
+    hasStarted: Boolean,
+    isPendingSync: Boolean,
+    rejection: ReservationRejection?,
+) = TripDetail(
+    trip = previewTrip.copy(status = tripStatus).visibleTo(status),
+    myReservation = status?.let(::previewReservation),
+    isDriver = false,
+    seatRequest = SeatRequestDecision.ALREADY_RESERVED,
+    hasStarted = hasStarted,
+    isPendingSync = isPendingSync,
+    rejection = rejection,
 )
 
 @Composable

@@ -50,6 +50,7 @@ fun FeedFiltersSheet(
     filters: TripFilters,
     campuses: List<Campus>,
     dateOptions: List<LocalDate>,
+    today: LocalDate,
     resultCount: Int,
     onChange: (TripFilters) -> Unit,
     onClear: () -> Unit,
@@ -60,7 +61,7 @@ fun FeedFiltersSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
     ) {
-        FeedFiltersSheetContent(filters, campuses, dateOptions, resultCount, onChange, onClear, onDismiss)
+        FeedFiltersSheetContent(filters, campuses, dateOptions, today, resultCount, onChange, onClear, onDismiss)
     }
 }
 
@@ -69,6 +70,7 @@ private fun FeedFiltersSheetContent(
     filters: TripFilters,
     campuses: List<Campus>,
     dateOptions: List<LocalDate>,
+    today: LocalDate,
     resultCount: Int,
     onChange: (TripFilters) -> Unit,
     onClear: () -> Unit,
@@ -125,7 +127,7 @@ private fun FeedFiltersSheetContent(
             options = dateOptions,
             selected = filters.date,
             onSelected = { onChange(filters.copy(date = it)) },
-            optionLabel = { dateLabel(it) },
+            optionLabel = { dateLabel(it, today) },
             anyLabel = stringResource(R.string.feed_filter_any_date),
         )
         PrimaryButton(
@@ -143,6 +145,7 @@ private fun FeedFiltersSheetContentPreview() {
             filters = TripFilters(campus = CampusCode("MONSERRAT"), shift = Shift.NOCHE),
             campuses = listOf(Campus(CampusCode("MONSERRAT"), "Sede Monserrat", emptyList())),
             dateOptions = listOf(LocalDate.now()),
+            today = LocalDate.now(),
             resultCount = 3,
             onChange = {},
             onClear = {},

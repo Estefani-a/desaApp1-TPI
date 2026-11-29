@@ -158,6 +158,7 @@ fun PublishTripForm(
 
         DepartureFields(
             date = form.departureDate,
+            today = state.today,
             time = form.departureTime,
             error = errorOf(PublishField.DEPARTURE),
             enabled = enabled,
@@ -258,6 +259,7 @@ private object MoneyTransformation : VisualTransformation {
 @Composable
 private fun DepartureFields(
     date: LocalDate?,
+    today: LocalDate,
     time: LocalTime?,
     error: String?,
     enabled: Boolean,
@@ -272,7 +274,7 @@ private fun DepartureFields(
     Column(modifier = modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
             PickerField(
-                value = date?.let { dateLabel(it) }.orEmpty(),
+                value = date?.let { dateLabel(it, today) }.orEmpty(),
                 label = stringResource(R.string.publish_departure_date),
                 placeholder = stringResource(R.string.publish_date_placeholder),
                 iconRes = R.drawable.ic_calendar,
@@ -297,7 +299,6 @@ private fun DepartureFields(
     }
 
     if (showDatePicker) {
-        val today = LocalDate.now(BusinessZone)
         val pickerState = rememberDatePickerState(
             initialSelectedDateMillis = (date ?: today).toUtcMillis(),
             selectableDates = object : SelectableDates {

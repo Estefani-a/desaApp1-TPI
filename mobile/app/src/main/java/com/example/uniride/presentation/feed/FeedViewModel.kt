@@ -112,13 +112,14 @@ class FeedViewModel @Inject constructor(
             filters = filters,
             campuses = campuses,
             dateOptions = dateOptions(filters.date),
+            today = LocalDate.now(clock),
             isOffline = !isOnline,
             isRefreshing = refreshStatus.isRefreshing && trips.isNotEmpty(),
             lastUpdatedAt = lastRefreshedAt?.atZone(clock.zone)?.toLocalTime(),
             greeting = Greeting.of(LocalTime.now(clock)),
             firstName = viewer.firstName,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FeedUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FeedUiState(today = LocalDate.now(clock)))
 
     init {
         refresh(userInitiated = false)

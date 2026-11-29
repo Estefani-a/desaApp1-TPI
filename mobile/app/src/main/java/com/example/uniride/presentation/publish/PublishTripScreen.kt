@@ -260,7 +260,7 @@ private fun ReviewStep(
                 style = MaterialTheme.typography.titleSmall,
                 modifier = Modifier.semantics { heading() },
             )
-            TripCard(trip = trip, onClick = {}, campusName = preview.campusName, showDate = false)
+            TripCard(trip = trip, onClick = {}, today = state.today, campusName = preview.campusName, showDate = false)
             SummaryCard(trip = trip, vehicle = preview.vehicle)
             InlineFeedbackBanner(
                 message = stringResource(R.string.publish_review_privacy),

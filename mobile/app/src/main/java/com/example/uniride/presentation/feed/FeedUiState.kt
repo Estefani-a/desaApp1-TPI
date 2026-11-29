@@ -8,6 +8,7 @@ import com.example.uniride.domain.model.Trip
 import com.example.uniride.domain.model.TripFilters
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.Greeting
+import com.example.uniride.presentation.common.UnknownToday
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -19,6 +20,8 @@ data class FeedUiState(
     val campuses: List<Campus> = emptyList(),
     /** Days the date filter offers: today and the next ones. */
     val dateOptions: List<LocalDate> = emptyList(),
+    /** Today in Buenos Aires, from the clock of the ViewModel, to say "Hoy" or the date. */
+    val today: LocalDate = UnknownToday,
     val isOffline: Boolean = false,
     val isRefreshing: Boolean = false,
     /** Time of the last successful refresh, for "Actualizado HH:MM". */

@@ -6,7 +6,6 @@ import com.example.uniride.R
 import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
 import com.example.uniride.domain.model.ReservationId
-import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
 import com.example.uniride.domain.usecase.reservation.CancelReservationUseCase
@@ -16,11 +15,13 @@ import com.example.uniride.domain.usecase.reservation.ObserveMyActiveTripUseCase
 import com.example.uniride.domain.usecase.reservation.ReservationChangeResult
 import com.example.uniride.domain.usecase.trip.RefreshMyTripsUseCase
 import com.example.uniride.presentation.common.ContentState
-import com.example.uniride.presentation.common.TripProgressStep
 import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
 import com.example.uniride.presentation.reservations.passengerMessageRes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.LocalDate
+import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,9 +33,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.time.LocalDateTime
-import javax.inject.Inject
 
 /**
  * Active trip on the start of the passenger (RF04): the card of the next trip, read from the
@@ -68,9 +66,13 @@ class PassengerHomeViewModel @Inject constructor(
     ) { myTrip, campuses, isOnline, refreshStatus, formStatus ->
         val content = myTrip
             ?.let { mine ->
-                PassengerHomeContent(mine, campuses.firstOrNull { it.code == mine.trip.campus }?.name, stepOf(mine))
+                PassengerHomeContent(
+                    myTrip = mine,
+                    campusName = campuses.firstOrNull { it.code == mine.trip.campus }?.name,
+                    today = LocalDate.now(clock),
+                )
             }
-            ?.takeUnless { it.kind.isEnded && it.myTrip.reservation.id in formStatus.dismissed }
+            ?.takeUnless { it.stage.isEnded && it.myTrip.reservation.id in formStatus.dismissed }
         PassengerHomeUiState(
             content = contentFor(content, refreshStatus),
             isOffline = !isOnline,
@@ -108,17 +110,8 @@ class PassengerHomeViewModel @Inject constructor(
 
     private fun currentTrip(): MyTrip? = (uiState.value.content as? ContentState.Success)?.data?.myTrip
 
-    /** The phone of the driver is only known with an accepted reservation (RNF07). */
-    private fun driverPhone(): String? = currentTrip()
-        ?.takeIf { it.reservation.status == ReservationStatus.ACEPTADA }
-        ?.trip?.driver?.phone
-
-    /** Stage of the stepper: waiting, confirmed, or already on the way once the trip left. */
-    private fun stepOf(myTrip: MyTrip): TripProgressStep = when {
-        myTrip.reservation.status != ReservationStatus.ACEPTADA -> TripProgressStep.REQUESTED
-        myTrip.trip.schedule.hasDepartedAt(LocalDateTime.now(clock)) -> TripProgressStep.IN_TRIP
-        else -> TripProgressStep.CONFIRMED
-    }
+    /** [MyTrip] only carries the phone of the driver once the seat is confirmed (RNF07). */
+    private fun driverPhone(): String? = currentTrip()?.trip?.driver?.phone
 
     /** B8 confirmed: one cancel at a time, so a double tap does not send two. */
     private fun cancel() {

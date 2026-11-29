@@ -37,6 +37,8 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDate
 import javax.inject.Inject
 
 /**
@@ -54,6 +56,7 @@ class TripDetailViewModel @Inject constructor(
     private val requestSeat: RequestSeatUseCase,
     private val cancelReservation: CancelReservationUseCase,
     private val dismissRejection: DismissReservationRejectionUseCase,
+    private val clock: Clock,
 ) : ViewModel() {
 
     /** Both routes ([TripDetailRoute] and `MyTripRoute`) carry the trip as `tripId`. */
@@ -82,8 +85,9 @@ class TripDetailViewModel @Inject constructor(
             isConfirmingRequest = formStatus.isConfirmingRequest,
             isNoSeatsConflict = formStatus.noSeatsFound || detail?.rejection == ReservationRejection.NO_SEATS,
             campusNames = campuses.associate { it.code to it.name },
+            today = LocalDate.now(clock),
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TripDetailUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TripDetailUiState(today = LocalDate.now(clock)))
 
     init {
         refresh()

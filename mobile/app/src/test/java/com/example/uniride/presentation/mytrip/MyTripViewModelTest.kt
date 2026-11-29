@@ -11,6 +11,7 @@ import com.example.uniride.domain.model.DomainFixtures.PASSENGER_ID
 import com.example.uniride.domain.model.DomainFixtures.TRIP_ID
 import com.example.uniride.domain.model.DomainFixtures.reservation
 import com.example.uniride.domain.model.DomainFixtures.trip
+import com.example.uniride.domain.model.PassengerTripStage
 import com.example.uniride.domain.model.PreferredMode
 import com.example.uniride.domain.model.Profile
 import com.example.uniride.domain.model.ReservationId
@@ -31,9 +32,6 @@ import com.example.uniride.fake.FakeReservationRepository
 import com.example.uniride.fake.FakeTripRepository
 import com.example.uniride.fake.MainDispatcherRule
 import com.example.uniride.presentation.common.ContentState
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -42,8 +40,12 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 
 /** B6 Mi viaje, B6a and B8 (RF04). "Now" is 2026-11-20 18:00 and the trip leaves at 22:15. */
 class MyTripViewModelTest {
@@ -84,13 +86,16 @@ class MyTripViewModelTest {
             refreshTripDetail = RefreshTripDetailUseCase(trips),
             cancelReservation = CancelReservationUseCase(trips, reservations, clock),
             dismissRejection = DismissReservationRejectionUseCase(reservations),
+            clock = clock,
         )
         // uiState is WhileSubscribed: someone has to collect it, like the screen does
         backgroundScope.launch(mainDispatcherRule.testDispatcher) { viewModel.uiState.collect {} }
         return viewModel
     }
 
-    private fun MyTripViewModel.detail(): TripDetail = (uiState.value.content as ContentState.Success).data
+    private fun MyTripViewModel.content(): MyTripContent = (uiState.value.content as ContentState.Success).data
+
+    private fun MyTripViewModel.detail(): TripDetail = content().detail
 
     private fun reserve(status: ReservationStatus) {
         reservations.reservations.value = listOf(reservation(status))
@@ -101,9 +106,24 @@ class MyTripViewModelTest {
         reserve(ReservationStatus.ACEPTADA)
         val viewModel = viewModel()
 
-        assertEquals(MyTripKind.CONFIRMED, viewModel.detail().myTripKind())
-        assertEquals("Sede Monserrat", viewModel.uiState.value.campusNames[viewModel.detail().trip.campus])
-        assertFalse(viewModel.uiState.value.isOffline)
+        assertEquals(PassengerTripStage.CONFIRMED, viewModel.content().stage)
+        assertEquals(ReservationStatus.ACEPTADA, viewModel.detail().myReservation?.status)
+    }
+
+    @Test
+    fun `la sede y el dia de hoy llegan resueltos al estado`() = runTest(mainDispatcherRule.testDispatcher) {
+        reserve(ReservationStatus.ACEPTADA)
+        val viewModel = viewModel()
+
+        assertEquals("Sede Monserrat", viewModel.content().campusName)
+        assertEquals(LocalDate.of(2026, 11, 20), viewModel.content().today)
+    }
+
+    @Test
+    fun `con conexion el estado no marca sin conexion`() = runTest(mainDispatcherRule.testDispatcher) {
+        reserve(ReservationStatus.ACEPTADA)
+
+        assertFalse(viewModel().uiState.value.isOffline)
     }
 
     @Test
@@ -111,9 +131,10 @@ class MyTripViewModelTest {
         reserve(ReservationStatus.PENDIENTE)
         val viewModel = viewModel()
 
-        assertEquals(MyTripKind.PENDING, viewModel.detail().myTripKind())
-        assertNull(viewModel.detail().contactPhone())
-        assertNull(viewModel.detail().visibleVehicle().plate)
+        assertEquals(PassengerTripStage.PENDING, viewModel.content().stage)
+        assertFalse(viewModel.content().isAccepted)
+        assertNull(viewModel.content().contactPhone)
+        assertNull(viewModel.content().trip.vehicle.plate)
         viewModel.effects.test {
             viewModel.onAction(MyTripAction.CallDriver)
             viewModel.onAction(MyTripAction.MessageDriver)
@@ -144,7 +165,7 @@ class MyTripViewModelTest {
             viewModel.onAction(MyTripAction.CallDriver)
             expectNoEvents()
         }
-        assertEquals(MyTripKind.REJECTED, viewModel.detail().myTripKind())
+        assertEquals(PassengerTripStage.REJECTED, viewModel.content().stage)
     }
 
     @Test
@@ -260,8 +281,8 @@ class MyTripViewModelTest {
         val viewModel = viewModel()
 
         assertTrue(viewModel.uiState.value.isOffline)
-        assertEquals(TRIP_ID, viewModel.detail().trip.id)
-        assertEquals("+5491155550001", viewModel.detail().contactPhone())
+        assertEquals(TRIP_ID, viewModel.content().trip.id)
+        assertEquals("+5491155550001", viewModel.content().contactPhone)
     }
 
     @Test

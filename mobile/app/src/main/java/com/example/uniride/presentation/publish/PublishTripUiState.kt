@@ -7,6 +7,7 @@ import com.example.uniride.domain.model.Direction
 import com.example.uniride.domain.model.Trip
 import com.example.uniride.domain.model.Vehicle
 import com.example.uniride.presentation.common.ContentState
+import com.example.uniride.presentation.common.UnknownToday
 import java.time.LocalDate
 import java.time.LocalTime
 
@@ -66,6 +67,8 @@ data class PublishTripUiState(
     val preview: PublishPreview? = null,
     /** Goes up each time "Revisar publicación" finds errors: the form scrolls to the first one. */
     val scrollToErrorRequest: Int = 0,
+    /** Today in Buenos Aires, from the clock of the ViewModel: the first day the date picker allows. */
+    val today: LocalDate = UnknownToday,
 ) {
     /** Meeting points of the chosen campus; empty until a campus is chosen. */
     val meetingPoints: List<String>

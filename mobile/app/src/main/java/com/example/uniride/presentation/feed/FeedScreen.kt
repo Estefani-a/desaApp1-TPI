@@ -178,6 +178,7 @@ fun FeedScreen(
                     filters = state.filters,
                     campuses = state.campuses,
                     dateOptions = state.dateOptions,
+                    today = state.today,
                     onChange = { onAction(FeedAction.ChangeFilters(it)) },
                     onOpenSheet = { isSheetOpen = true },
                 )
@@ -201,6 +202,7 @@ fun FeedScreen(
             filters = state.filters,
             campuses = state.campuses,
             dateOptions = state.dateOptions,
+            today = state.today,
             resultCount = (state.content as? ContentState.Success)?.data?.size ?: 0,
             onChange = { onAction(FeedAction.ChangeFilters(it)) },
             onClear = { onAction(FeedAction.ClearFilters) },
@@ -307,6 +309,7 @@ private fun LazyListScope.tripItems(trips: List<Trip>, state: FeedUiState, onOpe
         TripCard(
             trip = trip,
             campusName = state.campusNames[trip.campus],
+            today = state.today,
             showDate = showDate,
             onClick = { onOpenTrip(trip.id.value) },
         )
@@ -333,7 +336,7 @@ private fun SummaryRow(trips: List<Trip>, state: FeedUiState) {
         val trailing = when {
             state.isOffline && state.lastUpdatedAt != null ->
                 stringResource(R.string.common_last_updated_at, formatTime(state.lastUpdatedAt))
-            singleDay != null -> dayHeader(singleDay)
+            singleDay != null -> dayHeader(singleDay, state.today)
             else -> null
         }
         if (trailing != null) {
@@ -348,8 +351,7 @@ private fun SummaryRow(trips: List<Trip>, state: FeedUiState) {
 
 /** `Hoy · mar 29/09`, `Mañana · mié 30/09` or `jue 1/10`. */
 @Composable
-private fun dayHeader(date: LocalDate): String {
-    val today = LocalDate.now(BusinessZone)
+private fun dayHeader(date: LocalDate, today: LocalDate): String {
     val short = formatShortDate(date)
     return if (date == today || date == today.plusDays(1)) {
         stringResource(R.string.feed_date_header, dateLabel(date, today), short)
@@ -498,7 +500,8 @@ private fun previewState(
     content = content,
     filters = filters,
     campuses = previewCampuses,
-    dateOptions = listOf(LocalDate.now(BusinessZone)),
+    dateOptions = listOf(PreviewData.trip.schedule.departureDate),
+    today = PreviewData.trip.schedule.departureDate,
     isOffline = isOffline,
     lastUpdatedAt = LocalTime.of(21, 40),
     greeting = Greeting.NIGHT,

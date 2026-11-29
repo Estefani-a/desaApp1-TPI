@@ -21,6 +21,18 @@ data class Trip(
     val updatedAt: Instant,
 ) {
     fun isDrivenBy(userId: UserId): Boolean = driver.id == userId
+
+    /**
+     * RNF07 in one place: the plate and the phone of the driver are only for who shares an
+     * [ReservationStatus.ACEPTADA] reservation. For anyone else both are taken out, even if the
+     * phone has them in Room, so no screen can show them by mistake.
+     */
+    fun visibleTo(reservationStatus: ReservationStatus?): Trip =
+        if (reservationStatus == ReservationStatus.ACEPTADA) {
+            this
+        } else {
+            copy(driver = driver.copy(phone = null), vehicle = vehicle.copy(plate = null))
+        }
 }
 
 /** Where the trip goes: direction, meeting point at the campus and destination. */

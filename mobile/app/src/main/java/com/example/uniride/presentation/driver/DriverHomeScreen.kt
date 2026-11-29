@@ -160,7 +160,6 @@ fun DriverHomeScreen(
     onPanelAction: (DriverPanelAction) -> Unit,
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
-    today: LocalDate = LocalDate.now(BusinessZone),
 ) {
     val panel = (panelState?.content as? ContentState.Success)?.data
     // The shell with the bottom bar already leaves the space of the system bars
@@ -191,13 +190,14 @@ fun DriverHomeScreen(
                     items(content.rejections, key = { "rejected-" + it.tripId.value }) { rejected ->
                         RejectionCard(
                             rejected = rejected,
+                            today = content.today,
                             onDismiss = { onAction(DriverHomeAction.DismissRejection(rejected.tripId.value)) },
                         )
                     }
                     if (content.trips.isEmpty()) {
                         emptyHomeItems(state, onAction)
                     } else {
-                        tripItems(content, panelState, panel, today, onAction, onPanelAction)
+                        tripItems(content, panelState, panel, onAction, onPanelAction)
                     }
                 }
             }
@@ -228,7 +228,6 @@ private fun LazyListScope.tripItems(
     content: DriverHomeContent,
     panelState: DriverPanelUiState?,
     panel: DriverPanel?,
-    today: LocalDate,
     onAction: (DriverHomeAction) -> Unit,
     onPanelAction: (DriverPanelAction) -> Unit,
 ) {
@@ -236,7 +235,7 @@ private fun LazyListScope.tripItems(
     item(key = "title") {
         Text(
             text = stringResource(
-                if (next.schedule.departureDate == today) R.string.passenger_home_today_trip else R.string.passenger_home_next_trip,
+                if (next.schedule.departureDate == content.today) R.string.passenger_home_today_trip else R.string.passenger_home_next_trip,
             ),
             style = MaterialTheme.typography.headlineMedium,
             modifier = Modifier.semantics { heading() },
@@ -250,6 +249,7 @@ private fun LazyListScope.tripItems(
             TripCard(
                 trip = next,
                 campusName = content.campusNames[next.campus],
+                today = content.today,
                 isPendingSync = next.id in content.pendingTripIds,
                 onClick = { onAction(DriverHomeAction.OpenTrip(next.id.value)) },
             )
@@ -271,6 +271,7 @@ private fun LazyListScope.tripItems(
             CompactTripRow(
                 entry = MyTripsEntry(trip = trip, reservationStatus = null, isPendingSync = trip.id in content.pendingTripIds),
                 campusName = content.campusNames[trip.campus],
+                today = content.today,
                 onClick = { onAction(DriverHomeAction.OpenTrip(trip.id.value)) },
             )
         }
@@ -420,7 +421,7 @@ private fun VehicleRow(vehicle: Vehicle, onEdit: () -> Unit, modifier: Modifier 
 
 /** Notice of a trip the server refused: the reason and a button to forget it. */
 @Composable
-private fun RejectionCard(rejected: RejectedTrip, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+private fun RejectionCard(rejected: RejectedTrip, today: LocalDate, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(
@@ -440,7 +441,7 @@ private fun RejectionCard(rejected: RejectedTrip, onDismiss: () -> Unit, modifie
                 Text(
                     text = stringResource(
                         R.string.driver_home_rejected_trip,
-                        dateLabel(trip.schedule.departureDate),
+                        dateLabel(trip.schedule.departureDate, today),
                         formatTime(trip.schedule.departureTime),
                         trip.route.destinationNeighborhood,
                     ),
@@ -472,6 +473,7 @@ private val previewVehicle = Vehicle(brand = "Fiat", model = "Cronos", color = "
 
 private val previewContent = DriverHomeContent(
     trips = PreviewData.trips,
+    today = PreviewData.trip.schedule.departureDate,
     pendingTripIds = setOf(PreviewData.fullTrip.id),
     campusNames = previewCampusNames,
 )

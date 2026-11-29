@@ -47,6 +47,7 @@ fun FeedFilters(
     filters: TripFilters,
     campuses: List<Campus>,
     dateOptions: List<LocalDate>,
+    today: LocalDate,
     onChange: (TripFilters) -> Unit,
     onOpenSheet: () -> Unit,
     modifier: Modifier = Modifier,
@@ -57,7 +58,7 @@ fun FeedFilters(
             onSelect = { onChange(filters.copy(direction = it)) },
             modifier = Modifier.padding(horizontal = Dimens.ScreenPadding),
         )
-        FilterChipsRow(filters, campuses, dateOptions, onChange, onOpenSheet)
+        FilterChipsRow(filters, campuses, dateOptions, today, onChange, onOpenSheet)
     }
 }
 
@@ -84,6 +85,7 @@ private fun FilterChipsRow(
     filters: TripFilters,
     campuses: List<Campus>,
     dateOptions: List<LocalDate>,
+    today: LocalDate,
     onChange: (TripFilters) -> Unit,
     onOpenSheet: () -> Unit,
 ) {
@@ -117,11 +119,11 @@ private fun FilterChipsRow(
             onSelected = { onChange(filters.copy(shift = it)) },
         )
         DropdownChip(
-            label = filters.date?.let { dateLabel(it) } ?: stringResource(R.string.feed_filter_date),
+            label = filters.date?.let { dateLabel(it, today) } ?: stringResource(R.string.feed_filter_date),
             selected = filters.date != null,
             anyLabel = stringResource(R.string.feed_filter_any_date),
             options = dateOptions,
-            optionLabel = { dateLabel(it) },
+            optionLabel = { dateLabel(it, today) },
             onSelected = { onChange(filters.copy(date = it)) },
         )
     }
@@ -175,6 +177,7 @@ private fun FeedFiltersPreview() {
             filters = TripFilters(campus = CampusCode("MONSERRAT"), direction = Direction.VUELTA, shift = Shift.NOCHE),
             campuses = listOf(Campus(CampusCode("MONSERRAT"), "Sede Monserrat", emptyList())),
             dateOptions = listOf(LocalDate.now()),
+            today = LocalDate.now(),
             onChange = {},
             onOpenSheet = {},
         )

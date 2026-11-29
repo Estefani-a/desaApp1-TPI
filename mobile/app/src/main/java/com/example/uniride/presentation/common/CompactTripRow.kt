@@ -31,10 +31,11 @@ import com.example.uniride.presentation.common.dateLabel
 import com.example.uniride.presentation.common.formatTime
 import com.example.uniride.presentation.common.tone
 import com.example.uniride.presentation.theme.Dimens
+import java.time.LocalDate
 
 /** One trip: "Hoy · 22:15", "Sede Monserrat → Caballito" (with the seats, for the driver) and the state. */
 @Composable
-fun CompactTripRow(entry: MyTripsEntry, campusName: String?, onClick: () -> Unit) {
+fun CompactTripRow(entry: MyTripsEntry, campusName: String?, today: LocalDate, onClick: () -> Unit) {
     val trip = entry.trip
     val time = formatTime(trip.schedule.departureTime)
     val campus = campusName ?: trip.campus.value
@@ -60,7 +61,7 @@ fun CompactTripRow(entry: MyTripsEntry, campusName: String?, onClick: () -> Unit
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = stringResource(R.string.my_trips_when, dateLabel(trip.schedule.departureDate), time),
+                    text = stringResource(R.string.my_trips_when, dateLabel(trip.schedule.departureDate, today), time),
                     style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
                 )
                 Text(

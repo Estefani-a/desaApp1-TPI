@@ -51,7 +51,6 @@ import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.usecase.reservation.TripDetail
 import com.example.uniride.domain.validation.SeatRequestDecision
-import com.example.uniride.presentation.common.BusinessZone
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.ContentStateHost
 import com.example.uniride.presentation.common.DriverCard
@@ -156,6 +155,7 @@ fun TripDetailScreen(
                 TripDetailContent(
                     detail = loaded,
                     campusName = state.campusNames[loaded.trip.campus],
+                    today = state.today,
                     onAction = onAction,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -237,6 +237,7 @@ internal fun NoSeatsDialog(onAction: (TripDetailAction) -> Unit) {
 private fun TripDetailContent(
     detail: TripDetail,
     campusName: String?,
+    today: LocalDate,
     onAction: (TripDetailAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -257,7 +258,7 @@ private fun TripDetailContent(
         if (trip.status != TripStatus.ABIERTO) {
             StatusChip(text = stringResource(trip.status.labelRes), tone = trip.status.tone)
         }
-        RouteCard(trip = trip, campusName = campusName, today = LocalDate.now(BusinessZone))
+        RouteCard(trip = trip, campusName = campusName, today = today)
         DriverCard(driver = trip.driver)
         VehicleCard(vehicle = trip.vehicle)
         Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceM), modifier = Modifier.height(IntrinsicSize.Max)) {
@@ -391,7 +392,7 @@ private fun previewDetail(
 private fun TripDetailRequestPreview() {
     UniRideTheme {
         TripDetailScreen(
-            state = TripDetailUiState(content = ContentState.Success(previewDetail()), campusNames = previewCampusNames),
+            state = TripDetailUiState(content = ContentState.Success(previewDetail()), campusNames = previewCampusNames, today = PreviewData.trip.schedule.departureDate),
             onAction = {},
             onBack = {},
         )
@@ -407,7 +408,7 @@ private fun TripDetailConfirmRequestPreview() {
             state = TripDetailUiState(
                 content = ContentState.Success(previewDetail()),
                 isConfirmingRequest = true,
-                campusNames = previewCampusNames,
+                campusNames = previewCampusNames, today = PreviewData.trip.schedule.departureDate,
             ),
             onAction = {},
             onBack = {},
@@ -430,7 +431,7 @@ private fun TripDetailPendingOfflinePreview() {
                     ),
                 ),
                 isOffline = true,
-                campusNames = previewCampusNames,
+                campusNames = previewCampusNames, today = PreviewData.trip.schedule.departureDate,
             ),
             onAction = {},
             onBack = {},
@@ -447,7 +448,7 @@ private fun TripDetailNoSeatsPreview() {
             state = TripDetailUiState(
                 content = ContentState.Success(previewDetail()),
                 isNoSeatsConflict = true,
-                campusNames = previewCampusNames,
+                campusNames = previewCampusNames, today = PreviewData.trip.schedule.departureDate,
             ),
             onAction = {},
             onBack = {},
@@ -474,7 +475,7 @@ private fun TripDetailAcceptedWithRejectionPreview() {
                         trip = trip,
                     ),
                 ),
-                campusNames = previewCampusNames,
+                campusNames = previewCampusNames, today = PreviewData.trip.schedule.departureDate,
             ),
             onAction = {},
             onBack = {},

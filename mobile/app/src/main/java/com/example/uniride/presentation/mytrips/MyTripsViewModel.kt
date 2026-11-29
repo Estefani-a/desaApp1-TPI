@@ -29,6 +29,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDate
 import javax.inject.Inject
 
 /**
@@ -44,6 +46,7 @@ class MyTripsViewModel @Inject constructor(
     observeCampuses: ObserveCampusesUseCase,
     private val observeConnectivity: ObserveConnectivityUseCase,
     private val refreshMyTrips: RefreshMyTripsUseCase,
+    private val clock: Clock,
 ) : ViewModel() {
 
     private val mode = MutableStateFlow(AppMode.PASAJERO)
@@ -72,9 +75,10 @@ class MyTripsViewModel @Inject constructor(
             content = content,
             isRefreshing = refreshStatus.isRefreshing && content is ContentState.Success,
             campusNames = campuses.associate { it.code to it.name },
+            today = LocalDate.now(clock),
             isOffline = !isOnline,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MyTripsUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), MyTripsUiState(today = LocalDate.now(clock)))
 
     init {
         refresh()

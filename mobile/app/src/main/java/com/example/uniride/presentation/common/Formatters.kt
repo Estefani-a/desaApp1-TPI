@@ -23,6 +23,12 @@ val BusinessZone: ZoneId = ZoneId.of("America/Argentina/Buenos_Aires")
 private val TimeFormatter = DateTimeFormatter.ofPattern("HH:mm", SpanishArgentina)
 private val ShortDateFormatter = DateTimeFormatter.ofPattern("EEE d/MM", SpanishArgentina)
 
+/**
+ * The "today" of a state a ViewModel did not fill in yet (its first frame, previews, tests). The
+ * ViewModels always put the real one, from their injected `Clock`; screens never ask the system.
+ */
+val UnknownToday: LocalDate = LocalDate.of(1970, 1, 1)
+
 /** `22:15`. */
 fun formatTime(time: LocalTime): String = time.format(TimeFormatter)
 
@@ -40,7 +46,7 @@ fun formatRating(rating: Double): String = String.format(SpanishArgentina, "%.1f
 
 /** `Hoy`, `Mañana` or `jue 20/11`. */
 @Composable
-fun dateLabel(date: LocalDate, today: LocalDate = LocalDate.now(BusinessZone)): String = when (date) {
+fun dateLabel(date: LocalDate, today: LocalDate): String = when (date) {
     today -> stringResource(R.string.common_today)
     today.plusDays(1) -> stringResource(R.string.common_tomorrow)
     else -> formatDayMonth(date)

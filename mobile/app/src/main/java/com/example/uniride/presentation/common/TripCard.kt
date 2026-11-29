@@ -52,6 +52,7 @@ import java.time.LocalDate
  * and, under a line, the driver ("Verificado UADE" and the rating) with the free seats. Used by
  * the feed and by the start screens. It only shows public data (RNF07): no plate, no phone.
  *
+ * @param today today in Buenos Aires, from the ViewModel: it decides which day is worth writing
  * @param campusName name of the campus ("Sede Monserrat"); if the campuses are not loaded yet,
  * the code of the trip is shown
  * @param showDate draws the day of the trip when it is not today; the start leaves it out when
@@ -63,9 +64,9 @@ fun TripCard(
     trip: Trip,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    today: LocalDate,
     campusName: String? = null,
     isPendingSync: Boolean = false,
-    today: LocalDate = LocalDate.now(BusinessZone),
     showDate: Boolean = true,
 ) {
     val departure = formatTime(trip.schedule.departureTime)
@@ -325,9 +326,15 @@ private fun SeatsChip(trip: Trip) {
 private fun TripCardPreview() {
     UniRideTheme {
         Column(Modifier.padding(Dimens.SpaceL)) {
-            TripCard(trip = PreviewData.trip, onClick = {}, campusName = "Sede Monserrat")
+            TripCard(trip = PreviewData.trip, onClick = {}, today = PreviewData.trip.schedule.departureDate, campusName = "Sede Monserrat")
             Spacer(Modifier.height(Dimens.SpaceM))
-            TripCard(trip = PreviewData.fullTrip, onClick = {}, campusName = "Sede Belgrano", isPendingSync = true)
+            TripCard(
+                trip = PreviewData.fullTrip,
+                onClick = {},
+                today = PreviewData.fullTrip.schedule.departureDate,
+                campusName = "Sede Belgrano",
+                isPendingSync = true,
+            )
         }
     }
 }

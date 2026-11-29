@@ -150,6 +150,7 @@ fun MyTripsScreen(
                             CompactTripRow(
                                 entry = entry,
                                 campusName = state.campusNames[entry.trip.campus],
+                                today = state.today,
                                 onClick = { onAction(MyTripsAction.OpenTrip(entry.trip.id.value)) },
                             )
                         }

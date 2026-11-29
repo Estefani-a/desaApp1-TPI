@@ -8,6 +8,8 @@ import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.model.Vehicle
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.Greeting
+import com.example.uniride.presentation.common.UnknownToday
+import java.time.LocalDate
 
 /**
  * State of the Inicio of the driver (RF02, RF04): C1 without a published trip; with one, C4/C6 (the
@@ -32,6 +34,8 @@ data class DriverHomeContent(
     /** Trips created on this phone that the server did not confirm yet. */
     val pendingTripIds: Set<TripId> = emptySet(),
     val campusNames: Map<CampusCode, String> = emptyMap(),
+    /** Today in Buenos Aires, from the clock of the ViewModel, to say "Hoy" or the date. */
+    val today: LocalDate = UnknownToday,
 )
 
 sealed interface DriverHomeAction {

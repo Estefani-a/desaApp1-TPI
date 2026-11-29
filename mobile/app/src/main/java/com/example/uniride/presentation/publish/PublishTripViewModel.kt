@@ -93,11 +93,12 @@ class PublishTripViewModel @Inject constructor(
             step = input.step,
             preview = if (input.step == PublishStep.REVIEW) previewOf(input.form, campuses, user) else null,
             scrollToErrorRequest = input.scrollToErrorRequest,
+            today = LocalDate.now(clock),
         )
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
-        PublishTripUiState(form = input.value.form),
+        PublishTripUiState(form = input.value.form, today = LocalDate.now(clock)),
     )
 
     init {

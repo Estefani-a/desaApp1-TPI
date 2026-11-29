@@ -5,6 +5,8 @@ import com.example.uniride.domain.model.AppMode
 import com.example.uniride.domain.model.CampusCode
 import com.example.uniride.domain.usecase.trip.MyTripsEntry
 import com.example.uniride.presentation.common.ContentState
+import com.example.uniride.presentation.common.UnknownToday
+import java.time.LocalDate
 
 /** The two tabs of Mis viajes. */
 enum class MyTripsTab { UPCOMING, HISTORY }
@@ -20,6 +22,8 @@ data class MyTripsUiState(
     val selectedTab: MyTripsTab = MyTripsTab.UPCOMING,
     val content: ContentState<List<MyTripsEntry>> = ContentState.Loading,
     val campusNames: Map<CampusCode, String> = emptyMap(),
+    /** Today in Buenos Aires, from the clock of the ViewModel, to say "Hoy" or the date. */
+    val today: LocalDate = UnknownToday,
     val isOffline: Boolean = false,
     /** Pull to refresh in progress, with trips on screen. */
     val isRefreshing: Boolean = false,
