@@ -13,14 +13,12 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -478,34 +476,19 @@ fun DriverPanelOverlays(
     }
     if (state.isConfirmingFinish) {
         val passengers = panel.confirmed.size
-        AlertDialog(
-            onDismissRequest = { onAction(DriverPanelAction.DismissFinish) },
-            title = {
-                // Icon and title to the start, as in the Figma (the `icon` slot would center them)
-                Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceL)) {
-                    Icon(painter = painterResource(R.drawable.ic_check), contentDescription = null)
-                    Text(stringResource(R.string.driver_panel_finish_title))
-                }
+        ConfirmDialog(
+            title = stringResource(R.string.driver_panel_finish_title),
+            message = if (passengers == 0) {
+                stringResource(R.string.driver_panel_finish_none)
+            } else {
+                pluralStringResource(R.plurals.driver_panel_finish_message, passengers, passengers)
             },
-            text = {
-                Text(
-                    if (passengers == 0) {
-                        stringResource(R.string.driver_panel_finish_none)
-                    } else {
-                        pluralStringResource(R.plurals.driver_panel_finish_message, passengers, passengers)
-                    },
-                )
-            },
-            dismissButton = {
-                TextButton(onClick = { onAction(DriverPanelAction.DismissFinish) }) {
-                    Text(stringResource(R.string.driver_panel_dialog_cancel))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { onAction(DriverPanelAction.ConfirmFinish) }) {
-                    Text(stringResource(R.string.driver_panel_finish_confirm))
-                }
-            },
+            confirm = stringResource(R.string.driver_panel_finish_confirm),
+            dismiss = stringResource(R.string.driver_panel_dialog_cancel),
+            onConfirm = { onAction(DriverPanelAction.ConfirmFinish) },
+            onDismiss = { onAction(DriverPanelAction.DismissFinish) },
+            iconRes = R.drawable.ic_check,
+            iconAtStart = true,
         )
     }
 }

@@ -148,6 +148,6 @@ class EditProfileViewModel @Inject constructor(
  * Unlike A4, a passenger keeps the vehicle they already had instead of losing it on save.
  */
 internal fun ProfileForm.withEditVehicle(): ProfileForm {
-    val hasVehicle = preferredMode == PreferredMode.CONDUCTOR || hasAnyVehicleField()
+    val hasVehicle = isVehicleRequired || hasAnyVehicleField()
     return if (hasVehicle == this.hasVehicle) this else withHasVehicle(hasVehicle)
 }
