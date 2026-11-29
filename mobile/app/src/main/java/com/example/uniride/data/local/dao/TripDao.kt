@@ -82,20 +82,27 @@ interface TripDao {
     @Query("DELETE FROM trips WHERE tripId IN (:tripIds)")
     suspend fun deleteByIds(tripIds: List<String>)
 
-    /** Trips where [userId] holds an active reservation. Used by [replaceCatalog]. */
-    @Query("SELECT tripId FROM reservations WHERE passengerId = :userId AND status IN ('PENDIENTE', 'ACEPTADA')")
-    suspend fun getActiveReservationTripIds(userId: String): List<String>
+    /**
+     * Trips that belong to [userId]: the ones where he or she has a reservation, in any status
+     * (a cancelled or rejected one still has to explain itself in the Inicio), and the ones he or
+     * she drives (the history of the driver). Used by [replaceCatalog].
+     */
+    @Query(
+        "SELECT tripId FROM reservations WHERE passengerId = :userId " +
+            "UNION SELECT tripId FROM trips WHERE driverId = :userId",
+    )
+    suspend fun getOwnTripIds(userId: String): List<String>
 
     /**
      * Applies a refresh of the catalog (preentrega 11.2) in one transaction with
      * [CatalogRetention]: [full] is `GET /trips` without `updatedSince` (replace), otherwise
-     * the changed trips are merged. A trip stays if it is not synced, if [userId] has an active
-     * reservation on it (read here, inside the transaction, so a reservation just created is
-     * not lost) or if its id is in [keepTripIds]. [fromServer] must come with `isSync = true`.
+     * the changed trips are merged. A trip stays if it is not synced, if it is one of [userId]
+     * ([getOwnTripIds], read here inside the transaction so a reservation just created or saved
+     * by `RefreshMyTripsUseCase` is not lost) or if its id is in [keepTripIds]. [fromServer] must come with `isSync = true`.
      */
     @Transaction
     suspend fun replaceCatalog(fromServer: List<TripEntity>, full: Boolean, userId: String?, keepTripIds: Set<String>) {
-        val keep = keepTripIds + (userId?.let { getActiveReservationTripIds(it) } ?: emptyList())
+        val keep = keepTripIds + (userId?.let { getOwnTripIds(it) } ?: emptyList())
         val current = getAll()
         val mustKeep = { trip: TripEntity -> !trip.isSync || trip.tripId in keep }
         val result = if (full) {

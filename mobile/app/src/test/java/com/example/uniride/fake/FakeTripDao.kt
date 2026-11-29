@@ -18,13 +18,13 @@ import java.time.LocalDate
 /**
  * [TripDao] in memory. It inherits the real `replaceCatalog`, so the tests exercise the
  * retention logic; only the SQL queries are written again here. [activeReservationTripIds]
- * stands for the reservations table.
+ * stands for the reservations table; the trips of the driver come from the rows.
  */
 class FakeTripDao : TripDao {
 
     val rows = MutableStateFlow<Map<String, TripEntity>>(emptyMap())
 
-    /** User id → ids of the trips where the user has an active reservation. */
+    /** User id → ids of the trips where the user has a reservation (any status). */
     val activeReservationTripIds = mutableMapOf<String, Set<String>>()
 
     private fun all() = rows.map { it.values.toList() }
@@ -76,8 +76,8 @@ class FakeTripDao : TripDao {
         rows.value = rows.value - tripIds.toSet()
     }
 
-    override suspend fun getActiveReservationTripIds(userId: String): List<String> =
-        activeReservationTripIds[userId].orEmpty().toList()
+    override suspend fun getOwnTripIds(userId: String): List<String> =
+        (activeReservationTripIds[userId].orEmpty() + rows.value.values.filter { it.driverId == userId }.map { it.tripId }).toList()
 }
 
 /** [UserDao] in memory with at most one user. */

@@ -5,8 +5,9 @@ package com.example.uniride.data.local
  * applies it inside a `@Transaction` when Room (E1) is ready.
  *
  * The catalog is a copy of what the server lists, except for the trips the phone must not lose:
- * the ones with a change not synced yet and the ones where the user has an active reservation
- * (they are the "Mi viaje" of RF04, and the server stops listing them once they leave).
+ * the ones with a change not synced yet, the ones where the user has a reservation (in any
+ * status: they are the "Mi viaje" of RF04 and the card "El conductor canceló el viaje", and the
+ * server stops listing them once they leave) and the ones the user drives.
  */
 object CatalogRetention {
 

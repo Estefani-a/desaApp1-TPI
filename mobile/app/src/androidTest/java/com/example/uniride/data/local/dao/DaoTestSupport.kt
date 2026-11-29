@@ -79,6 +79,7 @@ fun reservationEntity(
     passengerId: String = "passenger-1",
     reservedAt: Instant = UPDATED_AT,
     isSync: Boolean = true,
+    status: ReservationStatus = ReservationStatus.PENDIENTE,
 ) = ReservationEntity(
     reservationId = id,
     tripId = tripId,
@@ -86,7 +87,7 @@ fun reservationEntity(
     passengerName = "Martín G.",
     passengerRating = null,
     passengerPhone = null,
-    status = ReservationStatus.PENDIENTE,
+    status = status,
     reservedAt = reservedAt,
     updatedAt = reservedAt,
     isSync = isSync,
