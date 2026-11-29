@@ -9,14 +9,15 @@ import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.repository.ProfileRepository
 import com.example.uniride.domain.repository.ReservationRepository
 import com.example.uniride.domain.repository.TripRepository
+import com.example.uniride.domain.usecase.minuteTicks
 import com.example.uniride.domain.validation.SeatRequestDecision
 import com.example.uniride.domain.validation.SeatRequestRule
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.Clock
 import java.time.LocalDateTime
 import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Everything the trip detail (B3) shows for the user who looks at it. */
 data class TripDetail(
@@ -69,7 +70,8 @@ class ObserveTripDetailUseCase @Inject constructor(
             tripRepository.observePendingTripIds(),
             reservationRepository.observePendingReservationIds(),
             reservationRepository.observeRejections(),
-        ) { (trip, mine, user), pendingTrips, pendingReservations, rejections ->
+            clock.minuteTicks(),
+        ) { (trip, mine, user), pendingTrips, pendingReservations, rejections, _ ->
             if (trip == null) return@combine null
             val now = LocalDateTime.now(clock)
             val userId = user?.id

@@ -2,18 +2,18 @@ package com.example.uniride.domain.usecase.trip
 
 import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.model.Trip
-import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.domain.repository.ReservationRepository
 import com.example.uniride.domain.repository.TripRepository
+import com.example.uniride.domain.usecase.minuteTicks
+import java.time.Clock
+import java.time.LocalDateTime
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import java.time.Clock
-import java.time.LocalDateTime
-import javax.inject.Inject
 
 /** One trip of Mis viajes (B10, C9). */
 data class MyTripsEntry(
@@ -36,8 +36,8 @@ data class MyTripsOverview(
 
 /**
  * B10 Mis viajes of the passenger: the trips where they asked for a seat, from the phone (works
- * offline). A trip is upcoming while the reservation is pending or accepted and the trip is
- * still open or full and has not left; everything else is history. With several reservations on
+ * offline). A trip is upcoming while the reservation is pending or accepted and [Trip.isUpcomingAt];
+ * everything else is history. With several reservations on
  * the same trip (cancelled and asked again) the newest one counts.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -56,12 +56,12 @@ class ObservePassengerTripsUseCase @Inject constructor(
                 val withTrips = combine(latest.map { tripRepository.observeTrip(it.tripId) }) { trips ->
                     latest.zip(trips.toList()).mapNotNull { (reservation, trip) -> trip?.let { it to reservation } }
                 }
-                combine(withTrips, reservationRepository.observePendingReservationIds()) { pairs, pending ->
+                combine(withTrips, reservationRepository.observePendingReservationIds(), clock.minuteTicks()) { pairs, pending, _ ->
                     val now = LocalDateTime.now(clock)
                     val entries = pairs.map { (trip, reservation) ->
                         MyTripsEntry(trip, reservation.status, isPendingSync = reservation.id in pending)
                     }
-                    entries.split { it.reservationStatus?.isActive == true && it.trip.isAhead(now) }
+                    entries.split { it.reservationStatus?.isActive == true && it.trip.isUpcomingAt(now) }
                 }
             }
         }.distinctUntilChanged()
@@ -69,24 +69,24 @@ class ObservePassengerTripsUseCase @Inject constructor(
 
 /**
  * C9 Mis viajes of the driver: every trip they published, from the phone (works offline). A trip
- * is upcoming while it is open or full and has not left; everything else is history.
+ * is upcoming while [Trip.isUpcomingAt], the same rule as the Inicio; everything else is history.
  */
 class ObserveDriverTripsUseCase @Inject constructor(
     private val tripRepository: TripRepository,
     private val clock: Clock,
 ) {
     operator fun invoke(): Flow<MyTripsOverview> =
-        combine(tripRepository.observeMyPublishedTrips(), tripRepository.observePendingTripIds()) { trips, pending ->
+        combine(
+            tripRepository.observeMyPublishedTrips(),
+            tripRepository.observePendingTripIds(),
+            clock.minuteTicks(),
+        ) { trips, pending, _ ->
             val now = LocalDateTime.now(clock)
             trips
                 .map { MyTripsEntry(it, reservationStatus = null, isPendingSync = it.id in pending) }
-                .split { it.trip.isAhead(now) }
+                .split { it.trip.isUpcomingAt(now) }
         }.distinctUntilChanged()
 }
-
-private val UPCOMING_STATUSES = setOf(TripStatus.ABIERTO, TripStatus.COMPLETO)
-
-private fun Trip.isAhead(now: LocalDateTime): Boolean = status in UPCOMING_STATUSES && !schedule.hasDepartedAt(now)
 
 private fun List<MyTripsEntry>.split(isUpcoming: (MyTripsEntry) -> Boolean): MyTripsOverview {
     val byDeparture = compareBy<MyTripsEntry>({ it.trip.schedule.departureDate }, { it.trip.schedule.departureTime })

@@ -22,6 +22,7 @@ import com.example.uniride.domain.validation.SeatRequestDecision
 import com.example.uniride.fake.FakeProfileRepository
 import com.example.uniride.fake.FakeReservationRepository
 import com.example.uniride.fake.FakeTripRepository
+import com.example.uniride.fake.virtualClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -30,8 +31,12 @@ import org.junit.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 
 /** Use cases of RF04. "Now" is 2026-11-20 18:00 and the trip of the fixtures leaves at 22:15. */
@@ -421,6 +426,24 @@ class ReservationUseCasesTest {
         assertEquals(listOf("pendiente", "aceptada", "rechazada"), result.requests.map { it.reservation.id.value })
         assertTrue(result.requests[1].isPendingSync)
         assertTrue(result.requests[0].canBeAnswered)
+    }
+
+    @Test
+    fun `el boton de finalizar aparece cuando llega la hora de salida sin que Room emita`() = runTest {
+        val moving = virtualClock(Instant.parse("2026-11-20T21:00:00Z"))
+        loginAsDriver()
+        givenTrip(trip(time = LocalTime.of(18, 30)))
+        val canBeFinished = mutableListOf<Boolean>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            ObserveDriverPanelUseCase(trips, reservations, moving)(TRIP_ID).collect { canBeFinished += it!!.canBeFinished }
+        }
+        assertEquals(listOf(false), canBeFinished)
+
+        advanceTimeBy(29 * 60_000L)
+        assertEquals(listOf(false), canBeFinished)
+
+        advanceTimeBy(3 * 60_000L)
+        assertEquals(listOf(false, true), canBeFinished)
     }
 
     @Test

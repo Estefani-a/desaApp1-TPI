@@ -1,5 +1,6 @@
 package com.example.uniride.domain.model
 
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -21,6 +22,21 @@ data class Trip(
     val updatedAt: Instant,
 ) {
     fun isDrivenBy(userId: UserId): Boolean = driver.id == userId
+
+    /**
+     * The one meaning of "upcoming" for every list that says what is next (Inicio of the driver,
+     * "Próximos" of Mis viajes for both modes, the card of the passenger): the trip is `ABIERTO`
+     * or `COMPLETO` and it did not leave yet, or it left less than [UPCOMING_GRACE] ago, so its
+     * driver can still finish it. A trip is never upcoming and history at the same time.
+     */
+    fun isUpcomingAt(now: LocalDateTime): Boolean =
+        (status == TripStatus.ABIERTO || status == TripStatus.COMPLETO) &&
+            !schedule.hasDepartedAt(now.minus(UPCOMING_GRACE))
+
+    companion object {
+        /** How long after leaving an unfinished trip still counts as upcoming. */
+        val UPCOMING_GRACE: Duration = Duration.ofHours(6)
+    }
 
     /**
      * RNF07 in one place: the plate and the phone of the driver are only for who shares an

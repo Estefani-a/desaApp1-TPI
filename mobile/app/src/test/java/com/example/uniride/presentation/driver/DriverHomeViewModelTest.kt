@@ -148,15 +148,26 @@ class DriverHomeViewModelTest {
     }
 
     @Test
-    fun `un viaje que salio hoy y no se finalizo es el proximo hasta finalizarlo`() = runTest(mainDispatcherRule.testDispatcher) {
-        val departed = trip(time = LocalTime.of(9, 0)).copy(id = TripId("departed"))
+    fun `el viaje que ya salio sin finalizar no tapa al proximo que todavia no salio`() = runTest(mainDispatcherRule.testDispatcher) {
+        val departed = trip(time = LocalTime.of(14, 0)).copy(id = TripId("departed"))
         givenSavedTrips(tonight, departed)
+
+        val viewModel = viewModel()
+
+        assertEquals(tonight, viewModel.uiState.value.nextTrip)
+        assertEquals(listOf(tonight, departed), viewModel.content().trips)
+    }
+
+    @Test
+    fun `el viaje que salio es el actual mientras no haya otro que no salio`() = runTest(mainDispatcherRule.testDispatcher) {
+        val departed = trip(time = LocalTime.of(14, 0)).copy(id = TripId("departed"))
+        givenSavedTrips(departed)
         val viewModel = viewModel()
         assertEquals(departed, viewModel.uiState.value.nextTrip)
 
-        givenSavedTrips(tonight, departed.copy(status = TripStatus.FINALIZADO))
+        givenSavedTrips(departed.copy(status = TripStatus.FINALIZADO))
 
-        assertEquals(tonight, viewModel.uiState.value.nextTrip)
+        assertNull(viewModel.uiState.value.nextTrip)
     }
 
     @Test

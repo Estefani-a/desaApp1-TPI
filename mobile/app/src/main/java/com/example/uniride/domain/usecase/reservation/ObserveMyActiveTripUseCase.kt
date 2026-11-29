@@ -8,15 +8,16 @@ import com.example.uniride.domain.model.Trip
 import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.domain.repository.ReservationRepository
 import com.example.uniride.domain.repository.TripRepository
+import com.example.uniride.domain.usecase.minuteTicks
+import java.time.Clock
+import java.time.LocalDateTime
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import java.time.Clock
-import java.time.LocalDateTime
-import javax.inject.Inject
 
 /** The trip the passenger is going on (B6 "Mi viaje" and the card of the start). */
 data class MyTrip(
@@ -61,7 +62,8 @@ class ObserveMyActiveTripUseCase @Inject constructor(
                     withTrips,
                     reservationRepository.observePendingReservationIds(),
                     reservationRepository.observeRejections(),
-                ) { pairs, pending, rejections ->
+                    clock.minuteTicks(),
+                ) { pairs, pending, rejections, _ ->
                     pickNext(pairs)?.let { (trip, reservation) ->
                         MyTrip(
                             trip = trip.visibleTo(reservation.status),
@@ -77,9 +79,9 @@ class ObserveMyActiveTripUseCase @Inject constructor(
 
     private fun pickNext(pairs: List<Pair<Trip, Reservation>>): Pair<Trip, Reservation>? {
         val byDeparture = compareBy<Pair<Trip, Reservation>>({ it.first.schedule.departureDate }, { it.first.schedule.departureTime })
-        val upcoming = pairs.filter { (trip, reservation) -> reservation.isActive && trip.status !in CLOSED }
-        if (upcoming.isNotEmpty()) return upcoming.minWith(byDeparture)
         val now = LocalDateTime.now(clock)
+        val upcoming = pairs.filter { (trip, reservation) -> reservation.isActive && trip.isUpcomingAt(now) }
+        if (upcoming.isNotEmpty()) return upcoming.minWith(byDeparture)
         return pairs
             .filter { (trip, reservation) ->
                 val explained = trip.status == TripStatus.CANCELADO || reservation.status == ReservationStatus.RECHAZADA
@@ -89,7 +91,6 @@ class ObserveMyActiveTripUseCase @Inject constructor(
     }
 
     private companion object {
-        val CLOSED = setOf(TripStatus.FINALIZADO, TripStatus.CANCELADO)
         val ENDED = setOf(ReservationStatus.CANCELADA, ReservationStatus.RECHAZADA)
     }
 }

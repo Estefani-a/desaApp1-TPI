@@ -1,19 +1,21 @@
 package com.example.uniride.domain.usecase.reservation
 
 import com.example.uniride.domain.model.Reservation
+import com.example.uniride.domain.model.ReservationId
 import com.example.uniride.domain.model.ReservationRejection
 import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.model.Trip
-import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.domain.model.TripId
+import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.domain.repository.ReservationRepository
 import com.example.uniride.domain.repository.TripRepository
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
+import com.example.uniride.domain.usecase.minuteTicks
 import java.time.Clock
 import java.time.LocalDateTime
 import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** A request as the driver panel (C4) shows it. */
 data class DriverRequest(
@@ -55,30 +57,46 @@ data class DriverPanel(
 /**
  * The requests of a trip the user drives (RF04, C4), from the phone. `null` if the trip is not
  * on the phone. The requests come in with `ReservationRepository.refreshTripReservations`.
+ *
+ * Whether the trip already left depends on the clock, not only on Room, so the panel is built
+ * again every minute: "Finalizar viaje" appears when the departure time comes even if nothing else
+ * changed.
  */
 class ObserveDriverPanelUseCase @Inject constructor(
     private val tripRepository: TripRepository,
     private val reservationRepository: ReservationRepository,
     private val clock: Clock,
 ) {
-    operator fun invoke(tripId: TripId): Flow<DriverPanel?> =
-        combine(
+    operator fun invoke(tripId: TripId): Flow<DriverPanel?> {
+        val saved = combine(
             tripRepository.observeTrip(tripId),
             reservationRepository.observeTripReservations(tripId),
             reservationRepository.observePendingReservationIds(),
             reservationRepository.observeRejections(),
             tripRepository.observePendingTripIds(),
         ) { trip, reservations, pending, rejections, pendingTrips ->
-            trip ?: return@combine null
+            SavedPanel(trip, reservations, pending, rejections, pendingTrips)
+        }
+        return combine(saved, clock.minuteTicks()) { data, _ ->
+            val trip = data.trip ?: return@combine null
             DriverPanel(
                 trip = trip,
-                requests = reservations
+                requests = data.reservations
                     .sortedWith(compareBy({ ORDER.indexOf(it.status) }, { it.reservedAt }))
-                    .map { DriverRequest(it, it.id in pending, rejections[it.id]) },
+                    .map { DriverRequest(it, it.id in data.pending, data.rejections[it.id]) },
                 hasStarted = trip.schedule.hasDepartedAt(LocalDateTime.now(clock)),
-                isTripPendingSync = trip.id in pendingTrips,
+                isTripPendingSync = trip.id in data.pendingTrips,
             )
         }.distinctUntilChanged()
+    }
+
+    private class SavedPanel(
+        val trip: Trip?,
+        val reservations: List<Reservation>,
+        val pending: Set<ReservationId>,
+        val rejections: Map<ReservationId, ReservationRejection>,
+        val pendingTrips: Set<TripId>,
+    )
 
     private companion object {
         val ORDER = listOf(
