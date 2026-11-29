@@ -23,6 +23,7 @@ import com.example.uniride.domain.usecase.reservation.DriverPanel
 import com.example.uniride.domain.usecase.reservation.ObserveDriverPanelUseCase
 import com.example.uniride.domain.usecase.reservation.RefreshDriverPanelUseCase
 import com.example.uniride.domain.usecase.reservation.RespondToRequestUseCase
+import com.example.uniride.domain.usecase.trip.CancelTripUseCase
 import com.example.uniride.domain.usecase.trip.FinishTripUseCase
 import com.example.uniride.fake.FakeCampusRepository
 import com.example.uniride.fake.FakeNetworkMonitor
@@ -41,6 +42,7 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -74,6 +76,7 @@ class DriverPanelViewModelTest {
             refreshDriverPanel = RefreshDriverPanelUseCase(trips, reservations),
             respondToRequest = RespondToRequestUseCase(trips, reservations, clock),
             finishTrip = FinishTripUseCase(trips),
+            cancelTrip = CancelTripUseCase(trips),
             dismissRejection = DismissReservationRejectionUseCase(reservations),
             appMessages = appMessages,
         )
@@ -271,6 +274,103 @@ class DriverPanelViewModelTest {
             expectNoEvents()
         }
         assertFalse(viewModel.uiState.value.isFinishing)
+    }
+
+    @Test
+    fun `un viaje abierto o completo que todavia no salio se puede cancelar`() = runTest(mainDispatcherRule.testDispatcher) {
+        assertTrue(viewModel().panel().canBeCancelled)
+
+        trips.trips.value = listOf(trip(status = TripStatus.COMPLETO, availableSeats = 0))
+
+        assertTrue(viewModel().panel().canBeCancelled)
+    }
+
+    @Test
+    fun `un viaje que ya salio, termino, se cancelo o no esta sincronizado no se puede cancelar`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            trips.trips.value = listOf(trip(time = LocalTime.of(17, 30)))
+            assertFalse(viewModel().panel().canBeCancelled)
+
+            trips.trips.value = listOf(trip(status = TripStatus.FINALIZADO))
+            assertFalse(viewModel().panel().canBeCancelled)
+
+            trips.trips.value = listOf(trip(status = TripStatus.CANCELADO))
+            assertFalse(viewModel().panel().canBeCancelled)
+
+            trips.trips.value = listOf(trip())
+            trips.pendingTripIds.value = setOf(TRIP_ID)
+            assertFalse(viewModel().panel().canBeCancelled)
+        }
+
+    @Test
+    fun `cancelar pide confirmacion y no llama al servidor hasta confirmar`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+
+        viewModel.onAction(DriverPanelAction.AskCancel)
+        assertTrue(viewModel.uiState.value.isConfirmingCancel)
+        assertTrue(trips.cancelledTrips.isEmpty())
+
+        viewModel.onAction(DriverPanelAction.DismissCancel)
+        assertFalse(viewModel.uiState.value.isConfirmingCancel)
+        assertTrue(trips.cancelledTrips.isEmpty())
+    }
+
+    @Test
+    fun `si el viaje ya salio no se abre el dialogo de cancelar`() = runTest(mainDispatcherRule.testDispatcher) {
+        trips.trips.value = listOf(trip(time = LocalTime.of(17, 30)))
+        val viewModel = viewModel()
+
+        viewModel.onAction(DriverPanelAction.AskCancel)
+
+        assertFalse(viewModel.uiState.value.isConfirmingCancel)
+    }
+
+    @Test
+    fun `confirmar cancelar llama al servidor, lo avisa y cierra el panel`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+        viewModel.onAction(DriverPanelAction.AskCancel)
+
+        viewModel.effects.test {
+            viewModel.onAction(DriverPanelAction.ConfirmCancel)
+            assertEquals(DriverPanelEffect.TripCancelled, awaitItem())
+        }
+        assertEquals(listOf(TRIP_ID), trips.cancelledTrips)
+        assertEquals(R.string.driver_panel_cancelled, appMessages.messages.first())
+        assertFalse(viewModel.uiState.value.isConfirmingCancel)
+        assertFalse(viewModel.uiState.value.isCancelling)
+    }
+
+    @Test
+    fun `cancelar sin conexion avisa el error y el viaje sigue igual`() = runTest(mainDispatcherRule.testDispatcher) {
+        trips.cancelResult = AppResult.Failure(DataError.NO_CONNECTION)
+        val viewModel = viewModel()
+        viewModel.onAction(DriverPanelAction.AskCancel)
+
+        viewModel.effects.test {
+            viewModel.onAction(DriverPanelAction.ConfirmCancel)
+            assertEquals(DriverPanelEffect.ShowMessage(R.string.common_error_no_connection), awaitItem())
+            expectNoEvents()
+        }
+        assertFalse(viewModel.uiState.value.isCancelling)
+        assertFalse(viewModel.uiState.value.isConfirmingCancel)
+        assertEquals(TripStatus.ABIERTO, viewModel.panel().trip.status)
+    }
+
+    @Test
+    fun `mientras se cancela un segundo toque no cancela dos veces`() = runTest(mainDispatcherRule.testDispatcher) {
+        val gate = CompletableDeferred<Unit>()
+        trips.cancelGate = gate
+        val viewModel = viewModel()
+
+        viewModel.onAction(DriverPanelAction.ConfirmCancel)
+        assertTrue(viewModel.uiState.value.isCancelling)
+        viewModel.onAction(DriverPanelAction.ConfirmCancel)
+        viewModel.onAction(DriverPanelAction.AskCancel)
+        assertFalse(viewModel.uiState.value.isConfirmingCancel)
+
+        gate.complete(Unit)
+        assertEquals(listOf(TRIP_ID), trips.cancelledTrips)
+        assertFalse(viewModel.uiState.value.isCancelling)
     }
 
     @Test

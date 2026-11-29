@@ -49,6 +49,14 @@ data class DriverPanel(
         get() = (trip.status == TripStatus.ABIERTO || trip.status == TripStatus.COMPLETO) &&
             !isTripPendingSync && (trip.availableSeats == 0 || hasStarted)
 
+    /**
+     * The driver can cancel the trip (C4, menu ⋮): it is open or full, it did not leave yet and the
+     * server already has it (the server cancels it and its active reservations).
+     */
+    val canBeCancelled: Boolean
+        get() = (trip.status == TripStatus.ABIERTO || trip.status == TripStatus.COMPLETO) &&
+            !isTripPendingSync && !hasStarted
+
     /** Passengers that travel on the trip (accepted). Only these show their phone (RNF07). */
     val confirmed: List<DriverRequest>
         get() = requests.filter { it.reservation.status == ReservationStatus.ACEPTADA }

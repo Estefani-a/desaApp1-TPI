@@ -137,7 +137,7 @@ fun DriverHomeRoute(
             viewModel = it,
             snackbarHostState = snackbarHostState,
             onOpenTrip = onOpenTrip,
-            onFinished = {},
+            onTripClosed = {},
         )
         it.uiState.collectAsStateWithLifecycle().value
     }

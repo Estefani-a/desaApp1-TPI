@@ -23,6 +23,9 @@ data class DriverPanelUiState(
     /** C7: the driver is about to finish the trip. */
     val isConfirmingFinish: Boolean = false,
     val isFinishing: Boolean = false,
+    /** C4 menu ⋮: the driver is about to cancel the trip. */
+    val isConfirmingCancel: Boolean = false,
+    val isCancelling: Boolean = false,
 ) {
     private val panel: DriverPanel? get() = (content as? ContentState.Success)?.data
 
@@ -47,6 +50,9 @@ sealed interface DriverPanelAction {
     data object AskFinish : DriverPanelAction
     data object ConfirmFinish : DriverPanelAction
     data object DismissFinish : DriverPanelAction
+    data object AskCancel : DriverPanelAction
+    data object ConfirmCancel : DriverPanelAction
+    data object DismissCancel : DriverPanelAction
     data class Call(val reservationId: String) : DriverPanelAction
     data class Message(val reservationId: String) : DriverPanelAction
     data class DismissRejection(val reservationId: String) : DriverPanelAction
@@ -58,6 +64,9 @@ sealed interface DriverPanelEffect {
 
     /** The trip is finished: the screen that opened the panel decides where to go. */
     data object TripFinished : DriverPanelEffect
+
+    /** The trip is cancelled: same as [TripFinished], the trip leaves the panel. */
+    data object TripCancelled : DriverPanelEffect
     data class Dial(val phone: String) : DriverPanelEffect
     data class OpenWhatsApp(val phone: String) : DriverPanelEffect
 }

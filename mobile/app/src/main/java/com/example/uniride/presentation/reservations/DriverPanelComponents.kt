@@ -13,7 +13,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
@@ -21,6 +24,10 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -86,6 +93,12 @@ fun LazyListScope.driverPanelItems(
             campusName = state.campusNames[trip.campus],
             isPendingSync = panel.isTripPendingSync,
             onClick = { onAction(DriverPanelAction.OpenTrip) },
+            onCancel = if (panel.canBeCancelled) {
+                { onAction(DriverPanelAction.AskCancel) }
+            } else {
+                null
+            },
+            isCancelling = state.isCancelling,
         )
     }
     if (panel.isTripPendingSync) {
@@ -147,7 +160,9 @@ private fun SectionTitle(text: String, modifier: Modifier = Modifier) {
 /**
  * Card of the trip: its state (and "Pendiente de sincronizar" while the server does not have
  * it), the time with the route, the arrival and the contribution, and the seats as little
- * people: filled for each passenger and dashed for each free one.
+ * people: filled for each passenger and dashed for each free one. With [onCancel] the corner has
+ * the menu ⋮ of the trip; it is `null` when the trip can no longer be cancelled. (The "Editar" of
+ * the Figma is not there: the contract has no operation to edit a trip.)
  */
 @Composable
 fun TripStatusCard(
@@ -156,6 +171,8 @@ fun TripStatusCard(
     isPendingSync: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    onCancel: (() -> Unit)? = null,
+    isCancelling: Boolean = false,
 ) {
     val campus = campusName ?: trip.campus.value
     val neighborhood = trip.route.destinationNeighborhood
@@ -181,30 +198,62 @@ fun TripStatusCard(
             .fillMaxWidth()
             .semantics { contentDescription = openLabel },
     ) {
-        Column(modifier = Modifier.padding(Dimens.SpaceL + 2.dp), verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS), verticalAlignment = Alignment.CenterVertically) {
-                TripStatusChip(trip.status)
-                if (isPendingSync) PendingSyncChip()
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceM), verticalAlignment = Alignment.CenterVertically) {
-                Text(text = formatTime(trip.schedule.departureTime), style = MaterialTheme.typography.headlineMedium)
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(text = route, style = MaterialTheme.typography.titleSmall)
+        Box {
+            Column(modifier = Modifier.padding(Dimens.SpaceL + 2.dp), verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS), verticalAlignment = Alignment.CenterVertically) {
+                    TripStatusChip(trip.status)
+                    if (isPendingSync) PendingSyncChip()
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceM), verticalAlignment = Alignment.CenterVertically) {
+                    Text(text = formatTime(trip.schedule.departureTime), style = MaterialTheme.typography.headlineMedium)
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(text = route, style = MaterialTheme.typography.titleSmall)
+                        Text(
+                            text = detail,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    repeat(trip.totalSeats) { index -> SeatDot(isTaken = index < taken) }
                     Text(
-                        text = detail,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = stringResource(R.string.driver_panel_seats_taken, taken, trip.totalSeats),
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(start = Dimens.SpaceXs),
                     )
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                repeat(trip.totalSeats) { index -> SeatDot(isTaken = index < taken) }
-                Text(
-                    text = stringResource(R.string.driver_panel_seats_taken, taken, trip.totalSeats),
-                    style = MaterialTheme.typography.labelMedium,
-                    modifier = Modifier.padding(start = Dimens.SpaceXs),
+            if (onCancel != null) {
+                TripMenu(
+                    isCancelling = isCancelling,
+                    onCancel = onCancel,
+                    modifier = Modifier.align(Alignment.TopEnd).padding(top = 10.dp, end = 10.dp),
                 )
             }
+        }
+    }
+}
+
+/** Menu ⋮ of the card of the trip. The button is 48 dp; while the trip is being cancelled it waits. */
+@Composable
+private fun TripMenu(isCancelling: Boolean, onCancel: () -> Unit, modifier: Modifier = Modifier) {
+    var isOpen by remember { mutableStateOf(false) }
+    Box(modifier = modifier) {
+        IconButton(onClick = { isOpen = true }, enabled = !isCancelling, modifier = Modifier.size(Dimens.MinTouchTarget)) {
+            Icon(
+                painter = painterResource(R.drawable.ic_more_vert),
+                contentDescription = stringResource(R.string.driver_panel_menu_description),
+            )
+        }
+        DropdownMenu(expanded = isOpen, onDismissRequest = { isOpen = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.driver_panel_cancel_trip), color = MaterialTheme.colorScheme.error) },
+                onClick = {
+                    isOpen = false
+                    onCancel()
+                },
+            )
         }
     }
 }
@@ -446,7 +495,7 @@ fun FinishTripBar(isFinishing: Boolean, onClick: () -> Unit, modifier: Modifier 
 
 /**
  * What the panel opens over the list: the profile of a request (C5), the confirmation to reject
- * (C5a) and the one to finish the trip (C7).
+ * (C5a), the one to finish the trip (C7) and the one to cancel it (menu ⋮ of C4).
  */
 @Composable
 fun DriverPanelOverlays(
@@ -489,6 +538,16 @@ fun DriverPanelOverlays(
             onDismiss = { onAction(DriverPanelAction.DismissFinish) },
             iconRes = R.drawable.ic_check,
             iconAtStart = true,
+        )
+    }
+    if (state.isConfirmingCancel) {
+        ConfirmDialog(
+            title = stringResource(R.string.driver_panel_cancel_title),
+            message = stringResource(R.string.driver_panel_cancel_message),
+            confirm = stringResource(R.string.driver_panel_cancel_trip),
+            dismiss = stringResource(R.string.driver_panel_cancel_back),
+            onConfirm = { onAction(DriverPanelAction.ConfirmCancel) },
+            onDismiss = { onAction(DriverPanelAction.DismissCancel) },
         )
     }
 }
