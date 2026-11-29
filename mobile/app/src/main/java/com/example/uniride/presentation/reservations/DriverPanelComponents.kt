@@ -435,7 +435,7 @@ private fun ConfirmedRow(request: DriverRequest, onAction: (DriverPanelAction) -
 /** "Finalizar viaje" of the bottom bar (C6): outlined, as in the Figma. */
 @Composable
 fun FinishTripBar(isFinishing: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
-    Surface(color = MaterialTheme.colorScheme.surface, modifier = modifier.fillMaxWidth()) {
+    Surface(color = MaterialTheme.colorScheme.background, modifier = modifier.fillMaxWidth()) {
         SecondaryButton(
             text = stringResource(R.string.driver_panel_finish),
             onClick = onClick,

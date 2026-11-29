@@ -109,7 +109,7 @@ fun VehicleCard(vehicle: TripVehicle, modifier: Modifier = Modifier) {
                 contentAlignment = Alignment.Center,
                 modifier = Modifier
                     .size(44.dp)
-                    .background(MaterialTheme.colorScheme.surface, MaterialTheme.shapes.medium),
+                    .background(MaterialTheme.colorScheme.background, MaterialTheme.shapes.medium),
             ) {
                 Icon(
                     painter = painterResource(R.drawable.ic_car),
