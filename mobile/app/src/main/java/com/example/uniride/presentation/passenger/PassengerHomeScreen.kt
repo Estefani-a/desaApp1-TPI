@@ -58,6 +58,7 @@ import com.example.uniride.presentation.common.TripProgressStepper
 import com.example.uniride.presentation.common.chipRes
 import com.example.uniride.presentation.common.chipTone
 import com.example.uniride.presentation.common.dateLabel
+import com.example.uniride.presentation.common.formatPlate
 import com.example.uniride.presentation.common.firstNameOf
 import com.example.uniride.presentation.common.formatMoney
 import com.example.uniride.presentation.common.formatRating
@@ -234,46 +235,59 @@ private fun BodyText(text: String) {
     Text(text = text, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
 }
 
-/** The chip of the status ("Pendiente"), "Pendiente de sincronizar" if it was not sent, and the time or the offline note on the right. */
+/**
+ * The chip of the status ("Pendiente") with the time or the offline note on the right and, under
+ * them, "Pendiente de sincronizar" if the change was not sent: on its own line so the three do
+ * not crowd. A request not sent yet says "Guardada", not "Enviada".
+ */
 @Composable
 private fun StatusLine(content: PassengerHomeContent) {
     val myTrip = content.myTrip
     val stage = content.stage
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS), verticalAlignment = Alignment.CenterVertically) {
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             val chipRes = stage.chipRes
             val tone = stage.chipTone
             if (chipRes != null && tone != null) StatusChip(text = stringResource(chipRes), tone = tone)
-            if (myTrip.isPendingSync) PendingSyncChip()
-        }
-        when {
-            stage == PassengerTripStage.PENDING -> MutedLabel(
-                stringResource(R.string.passenger_home_sent_at, formatTime(myTrip.reservation.reservedAt.atZone(BusinessZone).toLocalTime())),
-            )
-            stage.hasSeat -> Row(
-                horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceXs),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_check),
-                    contentDescription = null,
-                    tint = MaterialTheme.extendedColors.success,
-                    modifier = Modifier.size(Dimens.IconSmall),
+            when {
+                stage == PassengerTripStage.PENDING -> MutedLabel(
+                    stringResource(
+                        if (myTrip.isPendingSync) R.string.passenger_home_saved_at else R.string.passenger_home_sent_at,
+                        formatTime(myTrip.reservation.reservedAt.atZone(BusinessZone).toLocalTime()),
+                    ),
                 )
-                MutedLabel(stringResource(R.string.passenger_home_available_offline))
+                stage.hasSeat -> Row(
+                    horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceXs),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_check),
+                        contentDescription = null,
+                        tint = MaterialTheme.extendedColors.success,
+                        modifier = Modifier.size(Dimens.IconSmall),
+                    )
+                    MutedLabel(stringResource(R.string.passenger_home_available_offline))
+                }
+                else -> MutedLabel(formatTime(myTrip.reservation.updatedAt.atZone(BusinessZone).toLocalTime()))
             }
-            else -> MutedLabel(formatTime(myTrip.reservation.updatedAt.atZone(BusinessZone).toLocalTime()))
         }
+        if (myTrip.isPendingSync) PendingSyncChip()
     }
 }
 
 @Composable
 private fun MutedLabel(text: String) {
-    Text(text = text, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        softWrap = false,
+    )
 }
 
 /** "22:15  Sede Monserrat → Caballito / Hoy · $2.500 por asiento". */
@@ -323,7 +337,7 @@ private fun VehicleRow(vehicle: TripVehicle) {
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
             ) {
                 Text(
-                    text = vehicle.plate,
+                    text = formatPlate(vehicle.plate),
                     style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold),
                     modifier = Modifier.padding(horizontal = Dimens.SpaceM, vertical = Dimens.SpaceXs),
                 )

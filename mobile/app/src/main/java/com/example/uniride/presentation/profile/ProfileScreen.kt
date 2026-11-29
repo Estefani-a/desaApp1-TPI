@@ -42,6 +42,7 @@ import com.example.uniride.domain.model.Vehicle
 import com.example.uniride.presentation.common.ConfirmDialog
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.ContentStateHost
+import com.example.uniride.presentation.common.formatPlate
 import com.example.uniride.presentation.common.EmptyState
 import com.example.uniride.presentation.common.InitialsAvatar
 import com.example.uniride.presentation.common.OfflineBanner
@@ -164,7 +165,7 @@ private fun ProfileBody(
             ProfileListItem(
                 iconRes = R.drawable.ic_car,
                 title = stringResource(R.string.profile_vehicle_summary, vehicle.brand, vehicle.model, vehicle.color),
-                subtitle = vehicle.plate,
+                subtitle = formatPlate(vehicle.plate),
                 onClick = onEdit,
                 trailingIconRes = R.drawable.ic_edit,
                 trailingDescription = stringResource(R.string.profile_edit_vehicle_description),

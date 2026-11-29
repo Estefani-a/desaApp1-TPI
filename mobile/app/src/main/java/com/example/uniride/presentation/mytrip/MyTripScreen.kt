@@ -236,36 +236,39 @@ private fun MyTripBody(
     }
 }
 
-/** Chip of the state on the left and "Hoy · 22:15" on the right, as the top of B6. */
+/**
+ * Chip of the state on the left and "Hoy · 22:15" on the right, as the top of B6. "Pendiente de
+ * sincronizar" goes under them, so the date and the time are always whole.
+ */
 @Composable
 private fun StatusLine(content: MyTripContent) {
     val schedule = content.trip.schedule
     val stage = content.stage
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS), verticalAlignment = Alignment.CenterVertically) {
+    Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
             val chipRes = stage.chipRes
             val tone = stage.chipTone
             if (chipRes != null && tone != null) {
                 StatusChip(text = stringResource(chipRes), tone = tone)
             }
-            if (content.detail.isPendingSync) {
-                PendingSyncChip()
-            }
+            Text(
+                text = stringResource(
+                    R.string.my_trips_when,
+                    dateLabel(schedule.departureDate, content.today),
+                    formatTime(schedule.departureTime),
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                softWrap = false,
+            )
         }
-        Text(
-            text = stringResource(
-                R.string.my_trips_when,
-                dateLabel(schedule.departureDate, content.today),
-                formatTime(schedule.departureTime),
-            ),
-            style = MaterialTheme.typography.titleSmall,
-            maxLines = 1,
-            softWrap = false,
-        )
+        if (content.detail.isPendingSync) {
+            PendingSyncChip()
+        }
     }
 }
 

@@ -409,6 +409,7 @@
     <string name="passenger_home_chip_rejected">Rechazada</string>
     <string name="passenger_home_chip_cancelled">Cancelado</string>
     <string name="passenger_home_sent_at">Enviada %1$s</string>
+    <string name="passenger_home_saved_at">Guardada %1$s</string>
     <string name="passenger_home_waiting_for">Esperando confirmación de %1$s</string>
     <string name="passenger_home_available_offline">Disponible sin conexión</string>
     <string name="passenger_home_you_have_a_seat">¡Tenés lugar! Salís a las %1$s</string>
@@ -513,6 +514,10 @@
     <string name="my_trips_title">Mis viajes</string>
     <string name="my_trips_tab_upcoming">Próximos</string>
     <string name="my_trips_tab_history">Historial</string>
+    <plurals name="my_trips_requests">
+        <item quantity="one">%d solicitud</item>
+        <item quantity="other">%d solicitudes</item>
+    </plurals>
     <string name="my_trips_when">%1$s · %2$s</string>
     <string name="my_trips_route">%1$s → %2$s</string>
     <string name="my_trips_route_with_seats">%1$s → %2$s · %3$d/%4$d</string>
