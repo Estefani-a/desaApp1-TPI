@@ -59,7 +59,7 @@ fun UniRideNavHost(
             detailGraph(navController)
             publishGraph(navController)
             reservationsGraph(navController)
-            profileGraph(profileContent = profileContent)
+            profileGraph(navController, profileContent = profileContent)
         }
     }
 }

@@ -32,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -285,6 +286,7 @@ fun InitialsAvatar(
     modifier: Modifier = Modifier,
     size: Dp = 36.dp,
     filled: Boolean = false,
+    textStyle: TextStyle? = null,
 ) {
     Box(
         contentAlignment = Alignment.Center,
@@ -295,7 +297,8 @@ fun InitialsAvatar(
     ) {
         Text(
             text = initialsOf(displayName),
-            style = if (size < 32.dp) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
+            style = textStyle
+                ?: if (size < 32.dp) MaterialTheme.typography.labelSmall else MaterialTheme.typography.labelMedium,
             color = if (filled) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onPrimaryContainer,
         )
     }

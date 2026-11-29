@@ -5,22 +5,17 @@ import com.example.uniride.domain.model.PreferredMode
 import com.example.uniride.domain.model.Profile
 
 /**
- * Modes the user can switch between with the selector. Driving needs a vehicle, so a
- * `CONDUCTOR` or `AMBOS` profile without one can only be a passenger. With a vehicle both can use
- * both modes: `CONDUCTOR` is only the mode they prefer, and a passenger needs nothing more.
+ * Modes the user can switch between with the selector. Driving needs a vehicle, so a profile
+ * without one can only be a passenger. With a vehicle it has both modes whatever its
+ * [PreferredMode] is: that one only says which mode the start opens in (D1: "Solo define cómo
+ * abre el inicio"), and a passenger needs nothing more.
  *
  * Without a profile (until RF01 loads it after login) every mode is available, so the
  * placeholders can be walked.
  */
 fun availableModes(profile: Profile?): Set<AppMode> {
     if (profile == null) return AppMode.entries.toSet()
-    val canDrive = profile.vehicle != null
-    return when (profile.preferredMode) {
-        PreferredMode.PASAJERO -> setOf(AppMode.PASAJERO)
-        // A driver can always travel as a passenger, which asks nothing from them
-        PreferredMode.CONDUCTOR, PreferredMode.AMBOS ->
-            if (canDrive) AppMode.entries.toSet() else setOf(AppMode.PASAJERO)
-    }
+    return if (profile.vehicle != null) AppMode.entries.toSet() else setOf(AppMode.PASAJERO)
 }
 
 /** Mode a user who never chose one starts in: the one the profile prefers (a driver starts driving). */

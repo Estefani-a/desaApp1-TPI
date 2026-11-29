@@ -20,8 +20,13 @@ class AppModesTest {
     }
 
     @Test
-    fun `el pasajero solo es pasajero`() {
-        assertEquals(setOf(AppMode.PASAJERO), availableModes(profile(PreferredMode.PASAJERO, vehicle)))
+    fun `un pasajero con vehiculo tambien tiene los dos modos porque el modo habitual solo define el inicio`() {
+        assertEquals(AppMode.entries.toSet(), availableModes(profile(PreferredMode.PASAJERO, vehicle)))
+    }
+
+    @Test
+    fun `un pasajero sin vehiculo solo es pasajero`() {
+        assertEquals(setOf(AppMode.PASAJERO), availableModes(profile(PreferredMode.PASAJERO, null)))
     }
 
     @Test

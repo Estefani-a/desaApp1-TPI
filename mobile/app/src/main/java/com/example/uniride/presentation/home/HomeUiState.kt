@@ -17,7 +17,7 @@ sealed interface HomeAction {
     data class OpenTrip(val tripId: String) : HomeAction
     data object PublishTrip : HomeAction
 
-    /** "Cargá tu vehículo" / the pencil of C1: the vehicle lives in the profile (D2). */
+    /** "Cargá tu vehículo" / the pencil of C1: opens D2 (Editar perfil y vehículo) directly. */
     data object EditVehicle : HomeAction
     data class OpenDriverPanel(val tripId: String) : HomeAction
 }

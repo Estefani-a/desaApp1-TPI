@@ -5,13 +5,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -23,64 +20,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.example.uniride.R
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
-
-/** Optional vehicle form section with the "Tengo vehículo propio" switch, used by Profile (D2) (RF01). */
-@Composable
-fun VehicleFieldsSection(
-    form: ProfileForm,
-    enabled: Boolean,
-    onToggleHasVehicle: (Boolean) -> Unit,
-    onBrandChange: (String) -> Unit,
-    onModelChange: (String) -> Unit,
-    onColorChange: (String) -> Unit,
-    onPlateChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(end = Dimens.SpaceM),
-            ) {
-                Text(
-                    text = stringResource(R.string.auth_vehicle_section_title),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                Text(
-                    text = stringResource(R.string.auth_vehicle_section_subtitle),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(
-                checked = form.hasVehicle,
-                onCheckedChange = onToggleHasVehicle,
-                enabled = enabled,
-            )
-        }
-
-        if (form.hasVehicle) {
-            VehicleFieldsGrid(
-                form = form,
-                enabled = enabled,
-                onBrandChange = onBrandChange,
-                onModelChange = onModelChange,
-                onColorChange = onColorChange,
-                onPlateChange = onPlateChange,
-            )
-        } else {
-            VehicleRequiredError(form)
-        }
-    }
-}
 
 /**
  * The four fields of the vehicle in two columns, as A4: Marca / Modelo and Color / Patente.
@@ -176,28 +115,6 @@ private fun VehicleTextField(
         ),
         modifier = modifier,
     )
-}
-
-@Preview(showBackground = true)
-@Composable
-private fun VehicleFieldsSectionPreview() {
-    UniRideTheme {
-        VehicleFieldsSection(
-            form = ProfileForm(
-                hasVehicle = true,
-                vehicleBrand = "Volkswagen",
-                vehicleModel = "Gol Trend",
-                vehicleColor = "Gris",
-                vehiclePlate = "AB123CD",
-            ),
-            enabled = true,
-            onToggleHasVehicle = {},
-            onBrandChange = {},
-            onModelChange = {},
-            onColorChange = {},
-            onPlateChange = {},
-        )
-    }
 }
 
 @Preview(showBackground = true)
