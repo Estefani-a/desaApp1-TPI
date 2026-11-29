@@ -31,10 +31,22 @@ class ThemeContrastTest {
             "surfaceContainer" to (scheme.onSurface to scheme.surfaceContainer),
             "surfaceContainerHighest" to (scheme.onSurfaceVariant to scheme.surfaceContainerHighest),
             "inverseSurface" to (scheme.inverseOnSurface to scheme.inverseSurface),
+            "onBackground sobre background" to (scheme.onBackground to scheme.background),
+            "onSurfaceVariant sobre background" to (scheme.onSurfaceVariant to scheme.background),
+            "primary sobre surface" to (scheme.primary to scheme.surface),
+            "primary sobre background" to (scheme.primary to scheme.background),
+            "error sobre surface" to (scheme.error to scheme.surface),
+            "error sobre background" to (scheme.error to scheme.background),
+            "inversePrimary sobre inverseSurface" to (scheme.inversePrimary to scheme.inverseSurface),
         )
         pairs.forEach { (name, colors) ->
             val ratio = contrast(colors.first, colors.second)
             assertTrue("$name tiene contraste $ratio", ratio >= 4.5)
+        }
+        // WCAG 1.4.11: the border of the fields is a component boundary, 3:1 is enough
+        listOf(scheme.surface, scheme.background).forEach { background ->
+            val ratio = contrast(scheme.outline, background)
+            assertTrue("outline tiene contraste $ratio", ratio >= 3.0)
         }
     }
 

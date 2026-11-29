@@ -30,10 +30,16 @@ internal val Error = Color(0xFFDC2626)
 internal val ErrorContainer = Color(0xFFFDECEC)
 
 /*
- * Not in the guide. The guide uses [Warning] and [Error] as text over their containers, but they
- * stay under 4.5:1 there, so the text uses a darker shade of the same hue. The container steps
- * between [Card] and [Outline] fill the elevations Material asks for.
+ * Not in the guide.
+ * - [ErrorText]: the error of the guide (#DC2626) stays at 4.48:1 over the background, under the
+ *   4.5:1 of RNF01, so the error text uses a darker shade of the same red.
+ * - [OnErrorContainer] and [OnWarningContainer]: darker shades for the text over the containers
+ *   ([Error] over [ErrorContainer] gives 4.2:1; [Warning] over its container is at the limit).
+ * - [FieldOutline]: the border of the fields needs 3:1 (WCAG 1.4.11) and [InkSubtle] gives 2.5:1.
+ * - The container steps between [Card] and [Outline] fill the elevations Material asks for.
  */
+internal val ErrorText = Color(0xFFC81E1E)
+internal val FieldOutline = Color(0xFF85889A)
 internal val OnWarningContainer = Color(0xFF92400E)
 internal val OnErrorContainer = Color(0xFFB91C1C)
 internal val SurfaceContainerLight = Color(0xFFF0F0F6)
