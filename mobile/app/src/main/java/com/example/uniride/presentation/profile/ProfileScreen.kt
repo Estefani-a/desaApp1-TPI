@@ -13,13 +13,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -31,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
@@ -42,6 +39,7 @@ import com.example.uniride.R
 import com.example.uniride.domain.model.PreferredMode
 import com.example.uniride.domain.model.Rating
 import com.example.uniride.domain.model.Vehicle
+import com.example.uniride.presentation.common.ConfirmDialog
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.ContentStateHost
 import com.example.uniride.presentation.common.EmptyState
@@ -358,32 +356,15 @@ private fun ProfileListItem(
 /** D3: confirmation before closing the session. Cancel goes back to D1; confirm clears the data and goes to A2. */
 @Composable
 private fun LogoutDialog(onAction: (ProfileAction) -> Unit) {
-    AlertDialog(
-        onDismissRequest = { onAction(ProfileAction.DismissLogoutDialog) },
-        icon = {
-            Icon(
-                painter = painterResource(R.drawable.ic_logout),
-                contentDescription = null,
-            )
-        },
-        title = { Text(stringResource(R.string.profile_logout_dialog_title)) },
-        text = { Text(stringResource(R.string.profile_logout_dialog_message)) },
-        dismissButton = {
-            TextButton(onClick = { onAction(ProfileAction.DismissLogoutDialog) }) {
-                Text(
-                    text = stringResource(R.string.profile_logout_cancel),
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onAction(ProfileAction.ConfirmLogout) }) {
-                Text(
-                    text = stringResource(R.string.profile_logout_confirm),
-                    fontWeight = FontWeight.Bold,
-                )
-            }
-        },
+    ConfirmDialog(
+        title = stringResource(R.string.profile_logout_dialog_title),
+        message = stringResource(R.string.profile_logout_dialog_message),
+        confirm = stringResource(R.string.profile_logout_confirm),
+        dismiss = stringResource(R.string.profile_logout_cancel),
+        onConfirm = { onAction(ProfileAction.ConfirmLogout) },
+        onDismiss = { onAction(ProfileAction.DismissLogoutDialog) },
+        iconRes = R.drawable.ic_logout,
+        emphasizeButtons = true,
     )
 }
 

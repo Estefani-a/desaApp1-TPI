@@ -2,7 +2,6 @@ package com.example.uniride.presentation.publish
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -14,7 +13,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -45,6 +43,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.uniride.R
 import com.example.uniride.domain.model.Campus
 import com.example.uniride.domain.model.CampusCode
+import com.example.uniride.domain.model.Direction
 import com.example.uniride.domain.model.Participant
 import com.example.uniride.domain.model.Trip
 import com.example.uniride.domain.model.TripId
@@ -54,10 +53,11 @@ import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.domain.model.TripVehicle
 import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.model.Vehicle
-import com.example.uniride.domain.model.Direction
+import com.example.uniride.presentation.common.ConfirmDialog
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.ContentStateHost
 import com.example.uniride.presentation.common.EmptyState
+import com.example.uniride.presentation.common.InfoCard
 import com.example.uniride.presentation.common.InlineFeedbackBanner
 import com.example.uniride.presentation.common.LocalAppSnackbar
 import com.example.uniride.presentation.common.OfflineBanner
@@ -65,17 +65,16 @@ import com.example.uniride.presentation.common.PrimaryButton
 import com.example.uniride.presentation.common.SpanishArgentina
 import com.example.uniride.presentation.common.TripCard
 import com.example.uniride.presentation.common.UniRideTopBar
-import com.example.uniride.presentation.common.InfoCard
 import com.example.uniride.presentation.common.estimatedMinutes
 import com.example.uniride.presentation.common.formatPlate
 import com.example.uniride.presentation.publish.components.PublishTripForm
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
-import kotlinx.coroutines.launch
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
+import kotlinx.coroutines.launch
 
 /**
  * Gets the [PublishTripViewModel] and turns its effects into Snackbars and navigation. After
@@ -194,21 +193,16 @@ fun PublishTripScreen(
     }
 
     if (showDiscardDialog) {
-        AlertDialog(
-            onDismissRequest = { showDiscardDialog = false },
-            title = { Text(stringResource(R.string.publish_discard_title)) },
-            text = { Text(stringResource(R.string.publish_discard_message)) },
-            confirmButton = {
-                TextButton(onClick = {
-                    showDiscardDialog = false
-                    onBack()
-                }) { Text(stringResource(R.string.publish_discard_confirm)) }
+        ConfirmDialog(
+            title = stringResource(R.string.publish_discard_title),
+            message = stringResource(R.string.publish_discard_message),
+            confirm = stringResource(R.string.publish_discard_confirm),
+            dismiss = stringResource(R.string.publish_discard_keep),
+            onConfirm = {
+                showDiscardDialog = false
+                onBack()
             },
-            dismissButton = {
-                TextButton(onClick = { showDiscardDialog = false }) {
-                    Text(stringResource(R.string.publish_discard_keep))
-                }
-            },
+            onDismiss = { showDiscardDialog = false },
         )
     }
 }

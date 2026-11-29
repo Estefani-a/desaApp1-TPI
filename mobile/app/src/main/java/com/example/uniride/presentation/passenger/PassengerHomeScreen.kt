@@ -8,14 +8,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListScope
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -45,6 +43,7 @@ import com.example.uniride.domain.model.TripVehicle
 import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.usecase.reservation.MyTrip
 import com.example.uniride.presentation.common.BusinessZone
+import com.example.uniride.presentation.common.ConfirmDialog
 import com.example.uniride.presentation.common.ContactButton
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.InitialsAvatar
@@ -410,20 +409,13 @@ private fun ActiveTripButtons(stage: PassengerTripStage, isCancelling: Boolean, 
 /** B8 "¿Cancelar tu solicitud?": "Volver" keeps it, "Cancelar solicitud" cancels it. */
 @Composable
 private fun CancelRequestDialog(driverName: String, onAction: (PassengerHomeAction) -> Unit) {
-    AlertDialog(
-        onDismissRequest = { onAction(PassengerHomeAction.DismissCancel) },
-        title = { Text(stringResource(R.string.passenger_home_cancel_title)) },
-        text = { Text(stringResource(R.string.passenger_home_cancel_message, firstNameOf(driverName).orEmpty())) },
-        dismissButton = {
-            TextButton(onClick = { onAction(PassengerHomeAction.DismissCancel) }) {
-                Text(stringResource(R.string.passenger_home_cancel_back))
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onAction(PassengerHomeAction.ConfirmCancel) }) {
-                Text(stringResource(R.string.passenger_home_cancel_confirm))
-            }
-        },
+    ConfirmDialog(
+        title = stringResource(R.string.passenger_home_cancel_title),
+        message = stringResource(R.string.passenger_home_cancel_message, firstNameOf(driverName).orEmpty()),
+        confirm = stringResource(R.string.passenger_home_cancel_confirm),
+        dismiss = stringResource(R.string.passenger_home_cancel_back),
+        onConfirm = { onAction(PassengerHomeAction.ConfirmCancel) },
+        onDismiss = { onAction(PassengerHomeAction.DismissCancel) },
     )
 }
 

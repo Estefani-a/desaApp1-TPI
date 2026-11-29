@@ -51,6 +51,7 @@ import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.usecase.reservation.TripDetail
 import com.example.uniride.domain.validation.SeatRequestDecision
+import com.example.uniride.presentation.common.ConfirmDialog
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.ContentStateHost
 import com.example.uniride.presentation.common.DriverCard
@@ -170,20 +171,13 @@ fun TripDetailScreen(
         NoSeatsDialog(onAction = onAction)
     }
     if (state.isConfirmingCancel) {
-        AlertDialog(
-            onDismissRequest = { onAction(TripDetailAction.DismissCancel) },
-            title = { Text(stringResource(R.string.detail_cancel_confirm_title)) },
-            text = { Text(stringResource(R.string.detail_cancel_confirm_message)) },
-            confirmButton = {
-                TextButton(onClick = { onAction(TripDetailAction.ConfirmCancel) }) {
-                    Text(stringResource(R.string.detail_cancel_confirm))
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { onAction(TripDetailAction.DismissCancel) }) {
-                    Text(stringResource(R.string.detail_cancel_keep))
-                }
-            },
+        ConfirmDialog(
+            title = stringResource(R.string.detail_cancel_confirm_title),
+            message = stringResource(R.string.detail_cancel_confirm_message),
+            confirm = stringResource(R.string.detail_cancel_confirm),
+            dismiss = stringResource(R.string.detail_cancel_keep),
+            onConfirm = { onAction(TripDetailAction.ConfirmCancel) },
+            onDismiss = { onAction(TripDetailAction.DismissCancel) },
         )
     }
 }
@@ -192,28 +186,17 @@ fun TripDetailScreen(
 @Composable
 internal fun ConfirmRequestDialog(detail: TripDetail, onAction: (TripDetailAction) -> Unit) {
     val trip = detail.trip
-    AlertDialog(
-        onDismissRequest = { onAction(TripDetailAction.DismissRequest) },
-        title = { Text(stringResource(R.string.detail_request_confirm_title)) },
-        text = {
-            Text(
-                stringResource(
-                    R.string.detail_request_confirm_message,
-                    firstNameOf(trip.driver.displayName).orEmpty(),
-                    formatMoney(trip.contributionPerSeat),
-                ),
-            )
-        },
-        confirmButton = {
-            TextButton(onClick = { onAction(TripDetailAction.ConfirmRequest) }) {
-                Text(stringResource(R.string.detail_request_confirm))
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { onAction(TripDetailAction.DismissRequest) }) {
-                Text(stringResource(R.string.detail_request_cancel))
-            }
-        },
+    ConfirmDialog(
+        title = stringResource(R.string.detail_request_confirm_title),
+        message = stringResource(
+            R.string.detail_request_confirm_message,
+            firstNameOf(trip.driver.displayName).orEmpty(),
+            formatMoney(trip.contributionPerSeat),
+        ),
+        confirm = stringResource(R.string.detail_request_confirm),
+        dismiss = stringResource(R.string.detail_request_cancel),
+        onConfirm = { onAction(TripDetailAction.ConfirmRequest) },
+        onDismiss = { onAction(TripDetailAction.DismissRequest) },
     )
 }
 

@@ -45,6 +45,7 @@ import com.example.uniride.R
 import com.example.uniride.domain.model.Trip
 import com.example.uniride.domain.usecase.reservation.DriverPanel
 import com.example.uniride.domain.usecase.reservation.DriverRequest
+import com.example.uniride.presentation.common.ConfirmDialog
 import com.example.uniride.presentation.common.ContactButton
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.InfoCard
@@ -465,20 +466,13 @@ fun DriverPanelOverlays(
     }
     state.rejectingRequest?.let { request ->
         val name = request.reservation.passenger.displayName
-        AlertDialog(
-            onDismissRequest = { onAction(DriverPanelAction.DismissReject) },
-            title = { Text(stringResource(R.string.driver_panel_reject_title, firstNameOf(name).orEmpty())) },
-            text = { Text(stringResource(R.string.driver_panel_reject_message)) },
-            dismissButton = {
-                TextButton(onClick = { onAction(DriverPanelAction.DismissReject) }) {
-                    Text(stringResource(R.string.driver_panel_dialog_cancel))
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { onAction(DriverPanelAction.ConfirmReject) }) {
-                    Text(stringResource(R.string.driver_panel_reject))
-                }
-            },
+        ConfirmDialog(
+            title = stringResource(R.string.driver_panel_reject_title, firstNameOf(name).orEmpty()),
+            message = stringResource(R.string.driver_panel_reject_message),
+            confirm = stringResource(R.string.driver_panel_reject),
+            dismiss = stringResource(R.string.driver_panel_dialog_cancel),
+            onConfirm = { onAction(DriverPanelAction.ConfirmReject) },
+            onDismiss = { onAction(DriverPanelAction.DismissReject) },
         )
     }
     if (state.isConfirmingFinish) {
