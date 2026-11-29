@@ -1,6 +1,6 @@
 package com.example.uniride.domain.usecase.trip
 
-import com.example.uniride.domain.model.ReservationStatus
+import com.example.uniride.domain.model.Reservation
 import com.example.uniride.domain.model.Trip
 import com.example.uniride.domain.repository.ReservationRepository
 import com.example.uniride.domain.repository.TripRepository
@@ -14,25 +14,6 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-
-/** One trip of Mis viajes (B10, C9). */
-data class MyTripsEntry(
-    val trip: Trip,
-    /** The status of the passenger's reservation; `null` for a trip the user drives. */
-    val reservationStatus: ReservationStatus?,
-    /** Created or changed on this phone and not sent yet (isSync = false). */
-    val isPendingSync: Boolean,
-)
-
-/**
- * Mis viajes split in its two tabs: [upcoming] (soonest first) and [history] (latest first).
- */
-data class MyTripsOverview(
-    val upcoming: List<MyTripsEntry> = emptyList(),
-    val history: List<MyTripsEntry> = emptyList(),
-) {
-    val isEmpty: Boolean get() = upcoming.isEmpty() && history.isEmpty()
-}
 
 /**
  * B10 Mis viajes of the passenger: the trips where they asked for a seat, from the phone (works
@@ -48,8 +29,8 @@ class ObservePassengerTripsUseCase @Inject constructor(
 ) {
     operator fun invoke(): Flow<MyTripsOverview> =
         reservationRepository.observeMyReservations().flatMapLatest { reservations ->
-            // Newest first: distinctBy keeps the latest reservation of each trip
-            val latest = reservations.distinctBy { it.tripId }
+            // One reservation per trip: the active one or, if none, the newest, whatever the order of the list
+            val latest = reservations.groupBy { it.tripId }.values.mapNotNull { Reservation.currentOf(it) }
             if (latest.isEmpty()) {
                 flowOf(MyTripsOverview())
             } else {
@@ -65,34 +46,4 @@ class ObservePassengerTripsUseCase @Inject constructor(
                 }
             }
         }.distinctUntilChanged()
-}
-
-/**
- * C9 Mis viajes of the driver: every trip they published, from the phone (works offline). A trip
- * is upcoming while [Trip.isUpcomingAt], the same rule as the Inicio; everything else is history.
- */
-class ObserveDriverTripsUseCase @Inject constructor(
-    private val tripRepository: TripRepository,
-    private val clock: Clock,
-) {
-    operator fun invoke(): Flow<MyTripsOverview> =
-        combine(
-            tripRepository.observeMyPublishedTrips(),
-            tripRepository.observePendingTripIds(),
-            clock.minuteTicks(),
-        ) { trips, pending, _ ->
-            val now = LocalDateTime.now(clock)
-            trips
-                .map { MyTripsEntry(it, reservationStatus = null, isPendingSync = it.id in pending) }
-                .split { it.trip.isUpcomingAt(now) }
-        }.distinctUntilChanged()
-}
-
-private fun List<MyTripsEntry>.split(isUpcoming: (MyTripsEntry) -> Boolean): MyTripsOverview {
-    val byDeparture = compareBy<MyTripsEntry>({ it.trip.schedule.departureDate }, { it.trip.schedule.departureTime })
-    val (upcoming, history) = partition(isUpcoming)
-    return MyTripsOverview(
-        upcoming = upcoming.sortedWith(byDeparture),
-        history = history.sortedWith(byDeparture.reversed()),
-    )
 }

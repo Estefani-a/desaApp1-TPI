@@ -40,8 +40,7 @@ class MyTripsUseCasesTest {
         reservedAt: Instant = Instant.parse("2026-11-20T20:00:00Z"),
     ) = DomainFixtures.reservation(status).copy(id = ReservationId(id), tripId = TripId(tripId), reservedAt = reservedAt)
 
-    @Test
-    fun `el conductor ve proximos los abiertos o completos que no salieron y el resto en historial`() = runTest {
+    private fun givenDriverTrips() {
         trips.publishedTrips.value = listOf(
             saved("manana", date = LocalDate.of(2026, 11, 21)),
             saved("completo", TripStatus.COMPLETO, time = LocalTime.of(20, 0)),
@@ -50,17 +49,45 @@ class MyTripsUseCasesTest {
             saved("pasado", time = LocalTime.of(9, 0)),
         )
         trips.pendingTripIds.value = setOf(TripId("manana"))
+    }
+
+    @Test
+    fun `el conductor ve proximos los abiertos o completos que no salieron, el mas cercano primero`() = runTest {
+        givenDriverTrips()
 
         val overview = ObserveDriverTripsUseCase(trips, clock)().first()
 
         assertEquals(listOf("completo", "manana"), overview.upcoming.map { it.trip.id.value })
-        assertEquals(listOf("pasado", "cancelado", "finalizado"), overview.history.map { it.trip.id.value })
-        assertEquals(listOf(false, true), overview.upcoming.map { it.isPendingSync })
-        assertTrue(overview.upcoming.all { it.reservationStatus == null })
     }
 
     @Test
-    fun `el pasajero ve proximas las reservas activas de viajes que no salieron`() = runTest {
+    fun `el conductor ve en el historial lo que ya paso, lo ultimo primero`() = runTest {
+        givenDriverTrips()
+
+        val overview = ObserveDriverTripsUseCase(trips, clock)().first()
+
+        assertEquals(listOf("pasado", "cancelado", "finalizado"), overview.history.map { it.trip.id.value })
+    }
+
+    @Test
+    fun `el viaje del conductor sin sincronizar lo dice`() = runTest {
+        givenDriverTrips()
+
+        val overview = ObserveDriverTripsUseCase(trips, clock)().first()
+
+        assertEquals(listOf(false, true), overview.upcoming.map { it.isPendingSync })
+    }
+
+    @Test
+    fun `los viajes del conductor no tienen estado de reserva`() = runTest {
+        givenDriverTrips()
+
+        val overview = ObserveDriverTripsUseCase(trips, clock)().first()
+
+        assertTrue(overview.upcoming.all { it.reservationStatus == null })
+    }
+
+    private fun givenPassengerTrips() {
         trips.trips.value = listOf(
             saved("aceptado"),
             saved("pendiente", date = LocalDate.of(2026, 11, 22)),
@@ -76,16 +103,53 @@ class MyTripsUseCasesTest {
             reservationOn("finalizado", ReservationStatus.ACEPTADA),
         )
         reservations.pendingIds.value = setOf(ReservationId("res-pendiente"))
+    }
+
+    @Test
+    fun `el pasajero ve proximas las reservas activas de viajes que no salieron`() = runTest {
+        givenPassengerTrips()
 
         val overview = ObservePassengerTripsUseCase(trips, reservations, clock)().first()
 
         assertEquals(listOf("aceptado", "pendiente"), overview.upcoming.map { it.trip.id.value })
+    }
+
+    @Test
+    fun `cada viaje proximo del pasajero trae el estado de su reserva`() = runTest {
+        givenPassengerTrips()
+
+        val overview = ObservePassengerTripsUseCase(trips, reservations, clock)().first()
+
         assertEquals(listOf(ReservationStatus.ACEPTADA, ReservationStatus.PENDIENTE), overview.upcoming.map { it.reservationStatus })
+    }
+
+    @Test
+    fun `la reserva del pasajero sin sincronizar lo dice`() = runTest {
+        givenPassengerTrips()
+
+        val overview = ObservePassengerTripsUseCase(trips, reservations, clock)().first()
+
         assertEquals(listOf(false, true), overview.upcoming.map { it.isPendingSync })
+    }
+
+    @Test
+    fun `el historial del pasajero tiene lo rechazado, lo cancelado y lo finalizado`() = runTest {
+        givenPassengerTrips()
+
+        val overview = ObservePassengerTripsUseCase(trips, reservations, clock)().first()
+
         assertEquals(
             setOf("rechazado", "cancelado-por-conductor", "finalizado"),
             overview.history.map { it.trip.id.value }.toSet(),
         )
+    }
+
+    @Test
+    fun `el historial del pasajero termina con lo mas viejo`() = runTest {
+        givenPassengerTrips()
+
+        val overview = ObservePassengerTripsUseCase(trips, reservations, clock)().first()
+
         assertEquals("finalizado", overview.history.last().trip.id.value)
     }
 
@@ -108,5 +172,18 @@ class MyTripsUseCasesTest {
         val overview = ObservePassengerTripsUseCase(trips, reservations, clock)().first()
 
         assertTrue(overview.isEmpty)
+    }
+
+    @Test
+    fun `la reserva que cuenta no depende del orden en que vienen`() = runTest {
+        trips.trips.value = listOf(saved("viaje"))
+        reservations.reservations.value = listOf(
+            reservationOn("viaje", ReservationStatus.PENDIENTE, id = "nueva", reservedAt = Instant.parse("2026-11-20T20:30:00Z")),
+            reservationOn("viaje", ReservationStatus.CANCELADA, id = "vieja", reservedAt = Instant.parse("2026-11-20T19:00:00Z")),
+        )
+
+        val overview = ObservePassengerTripsUseCase(trips, reservations, clock)().first()
+
+        assertEquals(listOf(ReservationStatus.PENDIENTE), overview.upcoming.map { it.reservationStatus })
     }
 }
