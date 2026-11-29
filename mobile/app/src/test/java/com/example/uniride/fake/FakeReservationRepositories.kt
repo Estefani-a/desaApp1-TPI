@@ -44,16 +44,18 @@ class FakeReservationRepository(
 
     override fun observeRejections(): Flow<Map<ReservationId, ReservationRejection>> = rejections
 
-    override suspend fun dismissRejection(reservationId: ReservationId) {
+    override suspend fun dismissRejection(reservationId: ReservationId): AppResult<Unit> {
         rejections.value = rejections.value - reservationId
+        return AppResult.Success(Unit)
     }
 
     val dismissedEnded = MutableStateFlow<Set<ReservationId>>(emptySet())
 
     override fun observeDismissedEnded(): Flow<Set<ReservationId>> = dismissedEnded
 
-    override suspend fun dismissEnded(reservationId: ReservationId) {
+    override suspend fun dismissEnded(reservationId: ReservationId): AppResult<Unit> {
         dismissedEnded.value = dismissedEnded.value + reservationId
+        return AppResult.Success(Unit)
     }
 
     override suspend fun refreshTripReservations(tripId: TripId): AppResult<Unit> {

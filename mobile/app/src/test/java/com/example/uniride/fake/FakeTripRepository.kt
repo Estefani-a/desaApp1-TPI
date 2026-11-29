@@ -81,9 +81,10 @@ class FakeTripRepository(
 
     override fun observeRejectedTrips(): Flow<Map<TripId, DataError>> = rejectedTrips
 
-    override suspend fun dismissRejection(tripId: TripId) {
+    override suspend fun dismissRejection(tripId: TripId): AppResult<Unit> {
         dismissedRejections += tripId
         rejectedTrips.value = rejectedTrips.value - tripId
+        return AppResult.Success(Unit)
     }
 
     override suspend fun clearLocalData(): AppResult<Unit> {

@@ -1,5 +1,7 @@
 package com.example.uniride.data.repository
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
 import com.example.uniride.data.remote.datasource.FakeBackendStore
@@ -20,9 +22,12 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 
@@ -164,5 +169,36 @@ class ReservationRepositoryImplTest {
     @Test
     fun `sin descartes no hay reservas descartadas`() = runTest {
         assertEquals(emptySet<ReservationId>(), repository.observeDismissedEnded().first())
+    }
+
+    private val brokenDataStore = object : DataStore<Preferences> {
+        override val data: Flow<Preferences> = emptyFlow()
+
+        override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+            throw IOException("disco lleno")
+    }
+
+    private val repositoryWithBrokenStores = ReservationRepositoryImpl(
+        reservationDao,
+        userDao,
+        FakeReservationRemoteDataSource(store),
+        ReservationRejectionStore(brokenDataStore),
+        DismissedEndedReservationStore(brokenDataStore),
+        scheduler,
+        Clock.fixed(now, ZoneId.of("America/Argentina/Buenos_Aires")),
+    )
+
+    @Test
+    fun `si no se puede guardar el descarte devuelve un error y no tira`() = runTest {
+        val result = repositoryWithBrokenStores.dismissEnded(ReservationId("res-1"))
+
+        assertTrue(result is AppResult.Failure)
+    }
+
+    @Test
+    fun `si no se puede borrar el aviso de rechazo devuelve un error y no tira`() = runTest {
+        val result = repositoryWithBrokenStores.dismissRejection(ReservationId("res-1"))
+
+        assertTrue(result is AppResult.Failure)
     }
 }

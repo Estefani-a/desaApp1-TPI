@@ -81,15 +81,14 @@ class ReservationRepositoryImpl @Inject constructor(
 
     override fun observeRejections(): Flow<Map<ReservationId, ReservationRejection>> = rejections.observe()
 
-    override suspend fun dismissRejection(reservationId: ReservationId) {
-        rejections.remove(reservationId)
-    }
+    // The stores write to DataStore, which can throw IOException: it becomes a DataError, not a crash
+    override suspend fun dismissRejection(reservationId: ReservationId): AppResult<Unit> =
+        safeApiCall { rejections.remove(reservationId) }
 
     override fun observeDismissedEnded(): Flow<Set<ReservationId>> = dismissedEnded.observe()
 
-    override suspend fun dismissEnded(reservationId: ReservationId) {
-        dismissedEnded.add(reservationId)
-    }
+    override suspend fun dismissEnded(reservationId: ReservationId): AppResult<Unit> =
+        safeApiCall { dismissedEnded.add(reservationId) }
 
     override suspend fun refreshTripReservations(tripId: TripId): AppResult<Unit> = safeApiCall {
         reservationDao.upsertFromServer(remote.getTripReservations(tripId.value).map { it.toDomain().toEntity(isSync = true) })
