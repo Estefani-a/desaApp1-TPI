@@ -237,28 +237,27 @@ private fun EditProfileForm(
             )
         }
 
-        if (data.form.showsVehicle) {
-            Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
-                Text(
-                    text = stringResource(
-                        if (data.form.isVehicleRequired) {
-                            R.string.profile_edit_vehicle_title
-                        } else {
-                            R.string.profile_edit_vehicle_title_optional
-                        },
-                    ),
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
-                VehicleFieldsGrid(
-                    form = form,
-                    enabled = enabled,
-                    onBrandChange = { onAction(EditProfileAction.VehicleBrandChanged(it)) },
-                    onModelChange = { onAction(EditProfileAction.VehicleModelChanged(it)) },
-                    onColorChange = { onAction(EditProfileAction.VehicleColorChanged(it)) },
-                    onPlateChange = { onAction(EditProfileAction.VehiclePlateChanged(it)) },
-                )
-            }
+        // Always there: a passenger can load, change or delete the vehicle without changing the mode
+        Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
+            Text(
+                text = stringResource(
+                    if (data.form.isVehicleRequired) {
+                        R.string.profile_edit_vehicle_title
+                    } else {
+                        R.string.profile_edit_vehicle_title_optional
+                    },
+                ),
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            VehicleFieldsGrid(
+                form = form,
+                enabled = enabled,
+                onBrandChange = { onAction(EditProfileAction.VehicleBrandChanged(it)) },
+                onModelChange = { onAction(EditProfileAction.VehicleModelChanged(it)) },
+                onColorChange = { onAction(EditProfileAction.VehicleColorChanged(it)) },
+                onPlateChange = { onAction(EditProfileAction.VehiclePlateChanged(it)) },
+            )
         }
     }
 }

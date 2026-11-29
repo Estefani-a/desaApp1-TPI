@@ -164,33 +164,52 @@ class EditProfileViewModelTest {
     }
 
     @Test
-    fun `un pasajero con el vehiculo a medio cargar guarda sin error el vehiculo original`() = runTest {
+    fun `un pasajero con el vehiculo a medio cargar ve los errores y no guarda`() = runTest {
         val profileRepo = FakeProfileRepository(initialUser = driver())
         val vm = createViewModel(profileRepo)
         keepActive(vm)
 
-        vm.onAction(EditProfileAction.VehicleBrandChanged(""))
         vm.onAction(EditProfileAction.PreferredModeChanged(PreferredMode.PASAJERO))
+        vm.onAction(EditProfileAction.VehicleBrandChanged(""))
         vm.onAction(EditProfileAction.Save)
 
-        assertEquals(EditProfileEffect.Saved, vm.effects.first())
-        assertEquals("Fiat", profileRepo.lastUpdatedProfile?.vehicle?.brand)
-        assertEquals(PreferredMode.PASAJERO, profileRepo.lastUpdatedProfile?.preferredMode)
+        assertEquals(R.string.auth_error_vehicle_brand_blank, vm.data().form.vehicleBrandErrorRes)
+        assertNull(profileRepo.lastUpdatedProfile)
+        assertFalse(vm.uiState.first().isSaving)
     }
 
     @Test
-    fun `un pasajero sin vehiculo original y con el vehiculo a medio cargar guarda sin vehiculo`() = runTest {
-        val profileRepo = FakeProfileRepository(initialUser = passenger())
+    fun `un pasajero que vacia todo el vehiculo lo borra al guardar`() = runTest {
+        val profileRepo = FakeProfileRepository(initialUser = driver())
         val vm = createViewModel(profileRepo)
         keepActive(vm)
 
-        vm.onAction(EditProfileAction.PreferredModeChanged(PreferredMode.AMBOS))
-        vm.onAction(EditProfileAction.VehicleBrandChanged("Toyota"))
         vm.onAction(EditProfileAction.PreferredModeChanged(PreferredMode.PASAJERO))
+        vm.onAction(EditProfileAction.VehicleBrandChanged(""))
+        vm.onAction(EditProfileAction.VehicleModelChanged(""))
+        vm.onAction(EditProfileAction.VehicleColorChanged(""))
+        vm.onAction(EditProfileAction.VehiclePlateChanged(""))
         vm.onAction(EditProfileAction.Save)
 
         assertEquals(EditProfileEffect.Saved, vm.effects.first())
         assertNull(profileRepo.lastUpdatedProfile?.vehicle)
+    }
+
+    @Test
+    fun `un pasajero sin vehiculo puede cargar uno completo sin cambiar de modo`() = runTest {
+        val profileRepo = FakeProfileRepository(initialUser = passenger())
+        val vm = createViewModel(profileRepo)
+        keepActive(vm)
+
+        vm.onAction(EditProfileAction.VehicleBrandChanged("Fiat"))
+        vm.onAction(EditProfileAction.VehicleModelChanged("Cronos"))
+        vm.onAction(EditProfileAction.VehicleColorChanged("Rojo"))
+        vm.onAction(EditProfileAction.VehiclePlateChanged("AE 456 FG"))
+        vm.onAction(EditProfileAction.Save)
+
+        assertEquals(EditProfileEffect.Saved, vm.effects.first())
+        assertEquals(PreferredMode.PASAJERO, profileRepo.lastUpdatedProfile?.preferredMode)
+        assertEquals("AE456FG", profileRepo.lastUpdatedProfile?.vehicle?.plate)
     }
 
     @Test

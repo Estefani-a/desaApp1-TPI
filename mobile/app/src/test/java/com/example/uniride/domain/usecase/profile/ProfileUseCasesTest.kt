@@ -95,24 +95,39 @@ class ProfileUseCasesTest {
         Profile("Lucía Fernández", "Ingeniería", "+5491155550001", PreferredMode.PASAJERO, vehicle)
 
     @Test
-    fun `un pasajero con el vehiculo a medio cargar conserva el vehiculo guardado`() = runTest {
+    fun `un pasajero con el vehiculo a medio cargar recibe los errores del vehiculo`() = runTest {
         val repo = FakeProfileRepository(initialUser = savedAs(PreferredMode.AMBOS, savedVehicle))
 
-        val result = UpdateProfileUseCase(repo)(passengerWith(savedVehicle.copy(brand = "")))
+        val result = UpdateProfileUseCase(repo)(passengerWith(savedVehicle.copy(brand = "", plate = "")))
+
+        assertEquals(
+            UpdateProfileResult.Invalid(
+                setOf(ProfileValidationError.VEHICLE_BRAND_BLANK, ProfileValidationError.VEHICLE_PLATE_BLANK),
+            ),
+            result,
+        )
+        assertNull(repo.lastUpdatedProfile)
+    }
+
+    @Test
+    fun `un pasajero que vacia el vehiculo del todo lo borra`() = runTest {
+        val repo = FakeProfileRepository(initialUser = savedAs(PreferredMode.AMBOS, savedVehicle))
+
+        val result = UpdateProfileUseCase(repo)(passengerWith(null))
 
         assertTrue(result is UpdateProfileResult.Updated)
-        assertEquals(savedVehicle, repo.lastUpdatedProfile?.vehicle)
+        assertNull(repo.lastUpdatedProfile?.vehicle)
         assertEquals(PreferredMode.PASAJERO, repo.lastUpdatedProfile?.preferredMode)
     }
 
     @Test
-    fun `un pasajero sin vehiculo guardado y con el vehiculo a medio cargar guarda sin vehiculo`() = runTest {
+    fun `un pasajero sin vehiculo guardado puede cargar uno completo`() = runTest {
         val repo = FakeProfileRepository(initialUser = savedAs(PreferredMode.PASAJERO, null))
 
-        val result = UpdateProfileUseCase(repo)(passengerWith(savedVehicle.copy(plate = "")))
+        val result = UpdateProfileUseCase(repo)(passengerWith(savedVehicle))
 
         assertTrue(result is UpdateProfileResult.Updated)
-        assertNull(repo.lastUpdatedProfile?.vehicle)
+        assertEquals(savedVehicle, repo.lastUpdatedProfile?.vehicle)
     }
 
     @Test
