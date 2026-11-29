@@ -1,6 +1,7 @@
 package com.example.uniride.fake
 
 import com.example.uniride.data.local.dao.ReservationDao
+import com.example.uniride.data.local.dao.TripRequestCount
 import com.example.uniride.data.local.entity.ReservationEntity
 import com.example.uniride.data.remote.datasource.FakeBackendStore
 import com.example.uniride.domain.model.ReservationStatus
@@ -24,6 +25,13 @@ class FakeReservationDao : ReservationDao {
 
     override fun observeByPassenger(passengerId: String): Flow<List<ReservationEntity>> =
         rows.map { map -> map.values.filter { it.passengerId == passengerId }.sortedByDescending { it.reservedAt } }
+
+    override fun observeCountByTrip(status: ReservationStatus, excludedPassengerId: String): Flow<List<TripRequestCount>> =
+        rows.map { map ->
+            map.values.filter { it.status == status && it.passengerId != excludedPassengerId }
+                .groupingBy { it.tripId }.eachCount()
+                .map { (tripId, total) -> TripRequestCount(tripId, total) }
+        }
 
     override fun observeReservation(reservationId: String): Flow<ReservationEntity?> = rows.map { it[reservationId] }
 

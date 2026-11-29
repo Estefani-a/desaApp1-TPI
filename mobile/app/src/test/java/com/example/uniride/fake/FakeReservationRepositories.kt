@@ -37,6 +37,12 @@ class FakeReservationRepository(
     override fun observeMyReservation(tripId: TripId): Flow<Reservation?> =
         reservations.map { list -> Reservation.currentOf(list.filter { it.tripId == tripId && it.passenger.id.value == currentUserId }) }
 
+    override fun observePendingRequestCounts(): Flow<Map<TripId, Int>> =
+        reservations.map { list ->
+            list.filter { it.status == ReservationStatus.PENDIENTE && it.passenger.id.value != currentUserId }
+                .groupingBy { it.tripId }.eachCount()
+        }
+
     override fun observeMyReservations(): Flow<List<Reservation>> =
         reservations.map { list -> list.filter { it.passenger.id.value == currentUserId }.sortedByDescending { it.reservedAt } }
 

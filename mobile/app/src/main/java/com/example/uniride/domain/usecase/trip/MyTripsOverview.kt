@@ -13,6 +13,8 @@ data class MyTripsEntry(
     val isPendingSync: Boolean,
     /** The trip already left. */
     val hasStarted: Boolean = false,
+    /** Requests of other students waiting for the answer of the driver; `0` on a trip the user does not drive. */
+    val pendingRequests: Int = 0,
 ) {
     /** Where the trip stands for the passenger, as Inicio and Mi viaje say it; `null` for the driver. */
     val stage: PassengerTripStage?

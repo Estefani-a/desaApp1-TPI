@@ -34,9 +34,14 @@ data class DriverHomeContent(
     /** Trips created on this phone that the server did not confirm yet. */
     val pendingTripIds: Set<TripId> = emptySet(),
     val campusNames: Map<CampusCode, String> = emptyMap(),
+    /** Requests waiting for an answer by trip; a trip without any is not in the map. */
+    val requestCounts: Map<TripId, Int> = emptyMap(),
     /** Today in Buenos Aires, from the clock of the ViewModel, to say "Hoy" or the date. */
     val today: LocalDate = UnknownToday,
-)
+) {
+    /** Requests waiting for the answer of the driver on [tripId]. */
+    fun pendingRequestsOf(tripId: TripId): Int = requestCounts[tripId] ?: 0
+}
 
 sealed interface DriverHomeAction {
     data object Refresh : DriverHomeAction

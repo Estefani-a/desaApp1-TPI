@@ -56,7 +56,7 @@ class MyTripsUseCasesTest {
     fun `el conductor ve proximos los abiertos o completos que no salieron, el mas cercano primero`() = runTest {
         givenDriverTrips()
 
-        val overview = ObserveDriverTripsUseCase(trips, clock)().first()
+        val overview = ObserveDriverTripsUseCase(trips, reservations, clock)().first()
 
         assertEquals(listOf("completo", "manana"), overview.upcoming.map { it.trip.id.value })
     }
@@ -65,7 +65,7 @@ class MyTripsUseCasesTest {
     fun `el conductor ve en el historial lo que ya paso, lo ultimo primero`() = runTest {
         givenDriverTrips()
 
-        val overview = ObserveDriverTripsUseCase(trips, clock)().first()
+        val overview = ObserveDriverTripsUseCase(trips, reservations, clock)().first()
 
         assertEquals(listOf("pasado", "cancelado", "finalizado"), overview.history.map { it.trip.id.value })
     }
@@ -74,7 +74,7 @@ class MyTripsUseCasesTest {
     fun `el viaje del conductor sin sincronizar lo dice`() = runTest {
         givenDriverTrips()
 
-        val overview = ObserveDriverTripsUseCase(trips, clock)().first()
+        val overview = ObserveDriverTripsUseCase(trips, reservations, clock)().first()
 
         assertEquals(listOf(false, true), overview.upcoming.map { it.isPendingSync })
     }
@@ -83,7 +83,7 @@ class MyTripsUseCasesTest {
     fun `los viajes del conductor no tienen estado de reserva`() = runTest {
         givenDriverTrips()
 
-        val overview = ObserveDriverTripsUseCase(trips, clock)().first()
+        val overview = ObserveDriverTripsUseCase(trips, reservations, clock)().first()
 
         assertTrue(overview.upcoming.all { it.reservationStatus == null })
     }
@@ -206,7 +206,7 @@ class MyTripsUseCasesTest {
     fun `las entradas del conductor no tienen etapa de pasajero`() = runTest {
         givenDriverTrips()
 
-        val overview = ObserveDriverTripsUseCase(trips, clock)().first()
+        val overview = ObserveDriverTripsUseCase(trips, reservations, clock)().first()
 
         assertTrue((overview.upcoming + overview.history).all { it.stage == null })
     }

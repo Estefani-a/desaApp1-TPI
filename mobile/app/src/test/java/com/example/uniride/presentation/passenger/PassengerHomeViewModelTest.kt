@@ -63,7 +63,7 @@ class PassengerHomeViewModelTest {
             observeMyActiveTrip = ObserveMyActiveTripUseCase(trips, reservations, clock),
             observeCampuses = ObserveCampusesUseCase(campuses),
             observeConnectivity = ObserveConnectivityUseCase(network),
-            refreshMyTrips = RefreshMyTripsUseCase(trips),
+            refreshMyTrips = RefreshMyTripsUseCase(trips, reservations),
             dismissRejection = DismissReservationRejectionUseCase(reservations),
             dismissEnded = DismissEndedReservationUseCase(reservations),
             cancelReservation = CancelReservationUseCase(trips, reservations, clock),

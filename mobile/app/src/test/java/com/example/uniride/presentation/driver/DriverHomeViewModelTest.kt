@@ -6,7 +6,10 @@ import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
 import com.example.uniride.domain.model.Campus
 import com.example.uniride.domain.model.CampusCode
+import com.example.uniride.domain.model.DomainFixtures
 import com.example.uniride.domain.model.DomainFixtures.trip
+import com.example.uniride.domain.model.ReservationId
+import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.model.PreferredMode
 import com.example.uniride.domain.model.Profile
 import com.example.uniride.domain.model.RejectedTrip
@@ -19,12 +22,14 @@ import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCas
 import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
 import com.example.uniride.domain.usecase.trip.DismissTripRejectionUseCase
 import com.example.uniride.domain.usecase.trip.ObservePendingTripIdsUseCase
+import com.example.uniride.domain.usecase.trip.ObserveRequestCountsUseCase
 import com.example.uniride.domain.usecase.trip.ObserveRejectedTripsUseCase
 import com.example.uniride.domain.usecase.trip.ObserveUpcomingDriverTripsUseCase
 import com.example.uniride.domain.usecase.trip.RefreshMyTripsUseCase
 import com.example.uniride.fake.FakeCampusRepository
 import com.example.uniride.fake.FakeNetworkMonitor
 import com.example.uniride.fake.FakeProfileRepository
+import com.example.uniride.fake.FakeReservationRepository
 import com.example.uniride.fake.FakeTripRepository
 import com.example.uniride.fake.MainDispatcherRule
 import com.example.uniride.fake.sampleUser
@@ -57,6 +62,7 @@ class DriverHomeViewModelTest {
     private val tomorrow = trip(date = LocalDate.of(2026, 11, 21), time = LocalTime.of(8, 0)).copy(id = TripId("tomorrow"))
 
     private val trips = FakeTripRepository()
+    private val reservations = FakeReservationRepository(currentUserId = DomainFixtures.DRIVER_ID.value)
     private val campuses = FakeCampusRepository().apply {
         campuses.value = listOf(Campus(CampusCode("MONSERRAT"), "Sede Monserrat", emptyList()))
     }
@@ -79,10 +85,11 @@ class DriverHomeViewModelTest {
             observeRejectedTrips = ObserveRejectedTripsUseCase(trips),
             observePendingTripIds = ObservePendingTripIdsUseCase(trips),
             observeCampuses = ObserveCampusesUseCase(campuses),
+            observeRequestCounts = ObserveRequestCountsUseCase(reservations),
             observeCurrentUser = ObserveCurrentUserUseCase(profiles),
             clock = clock,
             observeConnectivity = ObserveConnectivityUseCase(network),
-            refreshMyTrips = RefreshMyTripsUseCase(trips),
+            refreshMyTrips = RefreshMyTripsUseCase(trips, reservations),
             dismissTripRejection = DismissTripRejectionUseCase(trips),
         )
         // uiState is WhileSubscribed: someone has to collect it, like the screen does
@@ -168,6 +175,21 @@ class DriverHomeViewModelTest {
         givenSavedTrips(departed.copy(status = TripStatus.FINALIZADO))
 
         assertNull(viewModel.uiState.value.nextTrip)
+    }
+
+    @Test
+    fun `el estado dice cuantas solicitudes esperan respuesta en cada viaje`() = runTest(mainDispatcherRule.testDispatcher) {
+        givenSavedTrips(tonight, tomorrow)
+        reservations.reservations.value = listOf(
+            DomainFixtures.reservation(ReservationStatus.PENDIENTE).copy(id = ReservationId("a"), tripId = tomorrow.id),
+            DomainFixtures.reservation(ReservationStatus.PENDIENTE).copy(id = ReservationId("b"), tripId = tomorrow.id),
+            DomainFixtures.reservation(ReservationStatus.ACEPTADA).copy(id = ReservationId("c"), tripId = tonight.id),
+        )
+
+        val content = viewModel().content()
+
+        assertEquals(2, content.pendingRequestsOf(tomorrow.id))
+        assertEquals(0, content.pendingRequestsOf(tonight.id))
     }
 
     @Test

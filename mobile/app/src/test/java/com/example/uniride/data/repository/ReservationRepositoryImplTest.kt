@@ -3,6 +3,7 @@ package com.example.uniride.data.repository
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import com.example.uniride.core.result.AppResult
+import com.example.uniride.data.local.entity.ReservationEntity
 import com.example.uniride.core.result.DataError
 import com.example.uniride.data.remote.datasource.FakeBackendStore
 import com.example.uniride.data.remote.datasource.FakeReservationRemoteDataSource
@@ -200,5 +201,34 @@ class ReservationRepositoryImplTest {
         val result = repositoryWithBrokenStores.dismissRejection(ReservationId("res-1"))
 
         assertTrue(result is AppResult.Failure)
+    }
+
+    @Test
+    fun `cuenta las solicitudes pendientes de otros por viaje y no la propia`() = runTest {
+        repository.requestSeat(tripId)
+        fun row(id: String, passenger: String, status: ReservationStatus, trip: String = tripId.value) = ReservationEntity(
+            reservationId = id,
+            tripId = trip,
+            passengerId = passenger,
+            passengerName = "Otro P.",
+            passengerRating = null,
+            passengerPhone = null,
+            status = status,
+            reservedAt = now,
+            updatedAt = now,
+            isSync = true,
+        )
+        reservationDao.upsertAll(
+            listOf(
+                row("a", "otro-1", ReservationStatus.PENDIENTE),
+                row("b", "otro-2", ReservationStatus.PENDIENTE),
+                row("c", "otro-3", ReservationStatus.ACEPTADA),
+                row("d", "otro-4", ReservationStatus.PENDIENTE, trip = "otro-viaje"),
+            ),
+        )
+
+        val counts = repository.observePendingRequestCounts().first()
+
+        assertEquals(mapOf(tripId to 2, TripId("otro-viaje") to 1), counts)
     }
 }

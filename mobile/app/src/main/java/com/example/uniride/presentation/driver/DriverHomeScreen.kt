@@ -280,7 +280,12 @@ private fun LazyListScope.tripItems(
         // The same compact row as C9 Mis viajes: the feed card would show the driver herself
         items(others, key = { it.id.value }) { trip ->
             CompactTripRow(
-                entry = MyTripsEntry(trip = trip, reservationStatus = null, isPendingSync = trip.id in content.pendingTripIds),
+                entry = MyTripsEntry(
+                    trip = trip,
+                    reservationStatus = null,
+                    isPendingSync = trip.id in content.pendingTripIds,
+                    pendingRequests = content.pendingRequestsOf(trip.id),
+                ),
                 campusName = content.campusNames[trip.campus],
                 today = content.today,
                 onClick = { onAction(DriverHomeAction.OpenTrip(trip.id.value)) },

@@ -84,10 +84,10 @@ class MyTripsViewModelTest {
         val viewModel = MyTripsViewModel(
             observeCurrentAppMode = ObserveCurrentAppModeUseCase(appModes, profiles),
             observePassengerTrips = ObservePassengerTripsUseCase(trips, reservations, clock),
-            observeDriverTrips = ObserveDriverTripsUseCase(trips, clock),
+            observeDriverTrips = ObserveDriverTripsUseCase(trips, reservations, clock),
             observeCampuses = ObserveCampusesUseCase(campuses),
             observeConnectivity = ObserveConnectivityUseCase(network),
-            refreshMyTrips = RefreshMyTripsUseCase(trips),
+            refreshMyTrips = RefreshMyTripsUseCase(trips, reservations),
             clock = clock,
         )
         // uiState is WhileSubscribed: someone has to collect it, like the screen does

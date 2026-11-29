@@ -10,6 +10,7 @@ import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCas
 import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
 import com.example.uniride.domain.usecase.trip.DismissTripRejectionUseCase
 import com.example.uniride.domain.usecase.trip.ObservePendingTripIdsUseCase
+import com.example.uniride.domain.usecase.trip.ObserveRequestCountsUseCase
 import com.example.uniride.domain.usecase.trip.ObserveRejectedTripsUseCase
 import com.example.uniride.domain.usecase.trip.ObserveUpcomingDriverTripsUseCase
 import com.example.uniride.domain.usecase.trip.RefreshMyTripsUseCase
@@ -46,6 +47,7 @@ class DriverHomeViewModel @Inject constructor(
     observeRejectedTrips: ObserveRejectedTripsUseCase,
     observePendingTripIds: ObservePendingTripIdsUseCase,
     observeCampuses: ObserveCampusesUseCase,
+    observeRequestCounts: ObserveRequestCountsUseCase,
     observeCurrentUser: ObserveCurrentUserUseCase,
     private val clock: Clock,
     private val observeConnectivity: ObserveConnectivityUseCase,
@@ -63,12 +65,14 @@ class DriverHomeViewModel @Inject constructor(
         observeRejectedTrips(),
         observePendingTripIds(),
         observeCampuses(),
-    ) { trips, rejections, pendingIds, campuses ->
+        observeRequestCounts(),
+    ) { trips, rejections, pendingIds, campuses, requestCounts ->
         DriverHomeContent(
             rejections = rejections,
             trips = trips,
             pendingTripIds = pendingIds,
             campusNames = campuses.associate { it.code to it.name },
+            requestCounts = requestCounts,
             today = LocalDate.now(clock),
         )
     }

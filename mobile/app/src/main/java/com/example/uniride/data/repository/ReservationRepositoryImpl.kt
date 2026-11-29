@@ -65,6 +65,16 @@ class ReservationRepositoryImpl @Inject constructor(
             }
         }.distinctUntilChanged()
 
+    override fun observePendingRequestCounts(): Flow<Map<TripId, Int>> =
+        currentUserId().flatMapLatest { userId ->
+            if (userId == null) {
+                flowOf(emptyMap())
+            } else {
+                reservationDao.observeCountByTrip(ReservationStatus.PENDIENTE, excludedPassengerId = userId)
+                    .map { rows -> rows.associate { TripId(it.tripId) to it.total } }
+            }
+        }.distinctUntilChanged()
+
     override fun observeMyReservations(): Flow<List<Reservation>> =
         currentUserId().flatMapLatest { userId ->
             if (userId == null) {
