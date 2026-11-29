@@ -357,6 +357,31 @@ class DriverPanelViewModelTest {
     }
 
     @Test
+    fun `si el viaje cambio con el dialogo abierto no se cancela y se dice por que`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+        viewModel.onAction(DriverPanelAction.AskCancel)
+        trips.trips.value = listOf(trip(status = TripStatus.FINALIZADO))
+
+        viewModel.effects.test {
+            viewModel.onAction(DriverPanelAction.ConfirmCancel)
+            assertEquals(DriverPanelEffect.ShowMessage(R.string.driver_panel_cancel_not_allowed), awaitItem())
+        }
+        assertTrue(trips.cancelledTrips.isEmpty())
+        assertFalse(viewModel.uiState.value.isConfirmingCancel)
+    }
+
+    @Test
+    fun `un 409 del servidor al cancelar dice que el viaje ya no se puede cancelar`() = runTest(mainDispatcherRule.testDispatcher) {
+        trips.cancelResult = AppResult.Failure(DataError.CONFLICT)
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.onAction(DriverPanelAction.ConfirmCancel)
+            assertEquals(DriverPanelEffect.ShowMessage(R.string.driver_panel_cancel_not_allowed), awaitItem())
+        }
+    }
+
+    @Test
     fun `mientras se cancela un segundo toque no cancela dos veces`() = runTest(mainDispatcherRule.testDispatcher) {
         val gate = CompletableDeferred<Unit>()
         trips.cancelGate = gate

@@ -475,6 +475,7 @@
     <string name="driver_panel_cancel_message">Los pasajeros con solicitud o reserva van a ver que cancelaste y el viaje deja de aparecer en Explorar.</string>
     <string name="driver_panel_cancel_back">Volver</string>
     <string name="driver_panel_cancelled">Cancelaste el viaje</string>
+    <string name="driver_panel_cancel_not_allowed">El viaje ya no se puede cancelar.</string>
     <string name="driver_panel_accept">Aceptar</string>
     <string name="driver_panel_reject">Rechazar</string>
     <string name="driver_panel_accept_description">Aceptar la solicitud de %1$s</string>

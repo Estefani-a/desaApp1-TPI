@@ -103,6 +103,7 @@ fun FeedRoute(
     onOpenTrip: (tripId: String) -> Unit,
     modifier: Modifier = Modifier,
     activeTrip: ActiveTripSlot? = null,
+    onRefresh: () -> Unit = {},
     viewModel: FeedViewModel = hiltViewModel(),
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
@@ -120,7 +121,11 @@ fun FeedRoute(
 
     FeedScreen(
         state = state,
-        onAction = viewModel::onAction,
+        // Pulling to refresh also brings the news of the trip above the list ([onRefresh])
+        onAction = { action ->
+            if (action == FeedAction.Refresh) onRefresh()
+            viewModel.onAction(action)
+        },
         modifier = modifier,
         snackbarHostState = snackbarHostState,
         activeTrip = activeTrip,
