@@ -4,6 +4,7 @@ import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
 import com.example.uniride.data.remote.datasource.FakeBackendStore
 import com.example.uniride.data.remote.datasource.FakeReservationRemoteDataSource
+import com.example.uniride.data.repository.DismissedEndedReservationStore
 import com.example.uniride.domain.model.ReservationId
 import com.example.uniride.domain.model.ReservationRejection
 import com.example.uniride.domain.model.ReservationStatus
@@ -14,8 +15,6 @@ import com.example.uniride.fake.FakeUserDao
 import com.example.uniride.fake.InMemoryPreferencesDataStore
 import com.example.uniride.fake.reservationRow
 import com.example.uniride.fake.userRow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -24,6 +23,8 @@ import org.junit.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 
 /** [ReservationRepositoryImpl] over fake DAOs and the fake backend of A2. */
 class ReservationRepositoryImplTest {
@@ -35,12 +36,14 @@ class ReservationRepositoryImplTest {
     private val userDao = FakeUserDao(userRow(id = passengerId, withVehicle = false))
     private val scheduler = FakeSyncScheduler()
     private val rejections = ReservationRejectionStore(InMemoryPreferencesDataStore())
+    private val dismissedEnded = DismissedEndedReservationStore(InMemoryPreferencesDataStore())
     private val now = Instant.parse("2026-11-20T21:00:00Z")
     private val repository = ReservationRepositoryImpl(
         reservationDao,
         userDao,
         FakeReservationRemoteDataSource(store),
         rejections,
+        dismissedEnded,
         scheduler,
         Clock.fixed(now, ZoneId.of("America/Argentina/Buenos_Aires")),
     )
@@ -147,5 +150,19 @@ class ReservationRepositoryImplTest {
         repository.dismissRejection(ReservationId("res-1"))
 
         assertTrue(repository.observeRejections().first().isEmpty())
+    }
+
+    @Test
+    fun `una reserva terminada que se descarta queda guardada`() = runTest {
+        val id = ReservationId("res-1")
+
+        repository.dismissEnded(id)
+
+        assertEquals(setOf(id), repository.observeDismissedEnded().first())
+    }
+
+    @Test
+    fun `sin descartes no hay reservas descartadas`() = runTest {
+        assertEquals(emptySet<ReservationId>(), repository.observeDismissedEnded().first())
     }
 }

@@ -45,6 +45,7 @@ class ReservationRepositoryImpl @Inject constructor(
     private val userDao: UserDao,
     private val remote: ReservationRemoteDataSource,
     private val rejections: ReservationRejectionStore,
+    private val dismissedEnded: DismissedEndedReservationStore,
     private val syncScheduler: SyncScheduler,
     private val clock: Clock,
 ) : ReservationRepository {
@@ -82,6 +83,12 @@ class ReservationRepositoryImpl @Inject constructor(
 
     override suspend fun dismissRejection(reservationId: ReservationId) {
         rejections.remove(reservationId)
+    }
+
+    override fun observeDismissedEnded(): Flow<Set<ReservationId>> = dismissedEnded.observe()
+
+    override suspend fun dismissEnded(reservationId: ReservationId) {
+        dismissedEnded.add(reservationId)
     }
 
     override suspend fun refreshTripReservations(tripId: TripId): AppResult<Unit> = safeApiCall {

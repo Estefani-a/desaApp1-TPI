@@ -39,7 +39,8 @@ data class MyTrip(
  * The passenger's next trip (RF04, B6): among the trips where they hold a pending or accepted
  * reservation and that are not finished or cancelled, the one that leaves first. If there is
  * none, a trip the driver cancelled or whose request the driver rejected (B7) that has not left
- * yet, so the passenger sees why there is no seat. It reads only the phone, so a confirmed trip is readable offline (preentrega 12.1).
+ * yet, so the passenger sees why there is no seat, unless they already closed that card with "Buscar
+ * otros viajes": then the next one is shown. It reads only the phone, so a confirmed trip is readable offline (preentrega 12.1).
  * `null` if there is none.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -49,7 +50,13 @@ class ObserveMyActiveTripUseCase @Inject constructor(
     private val clock: Clock,
 ) {
     operator fun invoke(): Flow<MyTrip?> =
-        reservationRepository.observeMyReservations().flatMapLatest { reservations ->
+        combine(
+            reservationRepository.observeMyReservations(),
+            reservationRepository.observeDismissedEnded(),
+        ) { reservations, dismissed ->
+            // The ones whose card the passenger already closed do not come back, so the next one can show
+            reservations.filter { it.id !in dismissed }
+        }.flatMapLatest { reservations ->
             // A cancelled trip cancels its reservations too, so the cancelled ones can show it
             val candidates = reservations.filter { it.isActive || it.status in ENDED }
             if (candidates.isEmpty()) {

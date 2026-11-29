@@ -32,3 +32,13 @@ class DismissReservationRejectionUseCase @Inject constructor(
 ) {
     suspend operator fun invoke(reservationId: ReservationId) = reservationRepository.dismissRejection(reservationId)
 }
+
+/**
+ * "Buscar otros viajes" on the card of a rejected or cancelled trip: the card is closed for good
+ * (it survives a restart) and the next active trip, if any, takes its place.
+ */
+class DismissEndedReservationUseCase @Inject constructor(
+    private val reservationRepository: ReservationRepository,
+) {
+    suspend operator fun invoke(reservationId: ReservationId) = reservationRepository.dismissEnded(reservationId)
+}

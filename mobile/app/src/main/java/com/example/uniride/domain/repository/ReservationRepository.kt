@@ -34,6 +34,15 @@ interface ReservationRepository {
 
     suspend fun dismissRejection(reservationId: ReservationId)
 
+    /**
+     * Reservations that ended for the passenger (rejected, or on a cancelled trip) whose card of
+     * the Inicio was closed with "Buscar otros viajes". They are not offered as the active trip again.
+     */
+    fun observeDismissedEnded(): Flow<Set<ReservationId>>
+
+    /** The passenger closed the card of an ended reservation: it stops being the active trip. */
+    suspend fun dismissEnded(reservationId: ReservationId)
+
     suspend fun refreshTripReservations(tripId: TripId): AppResult<Unit>
 
     /** Asks for a seat. Returns the id of the new reservation. */

@@ -352,6 +352,41 @@ class ReservationUseCasesTest {
     }
 
     @Test
+    fun `una solicitud rechazada descartada deja de ser mi viaje y se ve el rechazo de otro viaje`() = runTest {
+        val other = trip(date = LocalDate.of(2026, 11, 21)).copy(id = TripId("otro"))
+        trips.trips.value = listOf(trip(), other)
+        reservations.reservations.value = listOf(
+            reservation(ReservationStatus.RECHAZADA),
+            reservation(ReservationStatus.RECHAZADA).copy(id = ReservationId("res-otro"), tripId = TripId("otro")),
+        )
+        assertEquals(TRIP_ID, myTrip().first()?.trip?.id)
+
+        DismissEndedReservationUseCase(reservations)(ReservationId("res-1"))
+
+        assertEquals(TripId("otro"), myTrip().first()?.trip?.id)
+    }
+
+    @Test
+    fun `descartar el ultimo rechazo deja el Inicio sin viaje`() = runTest {
+        reservations.reservations.value = listOf(reservation(ReservationStatus.RECHAZADA))
+
+        DismissEndedReservationUseCase(reservations)(ReservationId("res-1"))
+
+        assertNull(myTrip().first())
+    }
+
+    @Test
+    fun `un viaje cancelado por el conductor descartado tampoco vuelve`() = runTest {
+        givenTrip(trip(status = TripStatus.CANCELADO))
+        reservations.reservations.value = listOf(reservation(ReservationStatus.PENDIENTE))
+        assertEquals(PassengerTripStage.TRIP_CANCELLED, myTrip().first()?.stage)
+
+        DismissEndedReservationUseCase(reservations)(ReservationId("res-1"))
+
+        assertNull(myTrip().first())
+    }
+
+    @Test
     fun `una reserva activa gana sobre una solicitud rechazada`() = runTest {
         trips.trips.value = trips.trips.value + trip().copy(id = TripId("otro"))
         reservations.reservations.value = listOf(

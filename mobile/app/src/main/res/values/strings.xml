@@ -441,6 +441,7 @@
     <string name="passenger_home_cancel_back">Volver</string>
     <string name="passenger_home_cancel_confirm">Cancelar solicitud</string>
     <string name="passenger_home_cancel_done">Cancelaste tu solicitud</string>
+    <string name="passenger_home_cancel_answered">El conductor ya respondió tu solicitud, no se canceló nada.</string>
     <string name="passenger_home_no_app">No hay una app para abrir esto en tu teléfono.</string>
 
     <!-- Panel del conductor C4 (RF04) -->

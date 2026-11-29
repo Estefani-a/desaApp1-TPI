@@ -5,10 +5,11 @@ import androidx.lifecycle.viewModelScope
 import com.example.uniride.R
 import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
-import com.example.uniride.domain.model.ReservationId
+import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
 import com.example.uniride.domain.usecase.reservation.CancelReservationUseCase
+import com.example.uniride.domain.usecase.reservation.DismissEndedReservationUseCase
 import com.example.uniride.domain.usecase.reservation.DismissReservationRejectionUseCase
 import com.example.uniride.domain.usecase.reservation.MyTrip
 import com.example.uniride.domain.usecase.reservation.ObserveMyActiveTripUseCase
@@ -47,6 +48,7 @@ class PassengerHomeViewModel @Inject constructor(
     private val observeConnectivity: ObserveConnectivityUseCase,
     private val refreshMyTrips: RefreshMyTripsUseCase,
     private val dismissRejection: DismissReservationRejectionUseCase,
+    private val dismissEnded: DismissEndedReservationUseCase,
     private val cancelReservation: CancelReservationUseCase,
     private val clock: Clock,
 ) : ViewModel() {
@@ -72,7 +74,6 @@ class PassengerHomeViewModel @Inject constructor(
                     today = LocalDate.now(clock),
                 )
             }
-            ?.takeUnless { it.stage.isEnded && it.myTrip.reservation.id in formStatus.dismissed }
         PassengerHomeUiState(
             content = contentFor(content, refreshStatus),
             isOffline = !isOnline,
@@ -100,8 +101,8 @@ class PassengerHomeViewModel @Inject constructor(
             }
             PassengerHomeAction.DismissCancel -> form.update { it.copy(isConfirmingCancel = false) }
             PassengerHomeAction.ConfirmCancel -> cancel()
-            PassengerHomeAction.DismissEnded -> currentTrip()?.let { mine ->
-                form.update { it.copy(dismissed = it.dismissed + mine.reservation.id) }
+            PassengerHomeAction.DismissEnded -> viewModelScope.launch {
+                currentTrip()?.takeIf { it.stage.isEnded }?.let { dismissEnded(it.reservation.id) }
             }
             PassengerHomeAction.CallDriver -> driverPhone()?.let { send(PassengerHomeEffect.Dial(it)) }
             PassengerHomeAction.MessageDriver -> driverPhone()?.let { send(PassengerHomeEffect.OpenWhatsApp(it)) }
@@ -118,6 +119,11 @@ class PassengerHomeViewModel @Inject constructor(
         val mine = currentTrip()
         form.update { it.copy(isConfirmingCancel = false) }
         if (mine == null || form.value.isCancelling) return
+        // The card may have changed while the dialog was open: only a request nobody answered is cancelled here
+        if (mine.reservation.status != ReservationStatus.PENDIENTE) {
+            send(PassengerHomeEffect.ShowMessage(R.string.passenger_home_cancel_answered))
+            return
+        }
         form.update { it.copy(isCancelling = true) }
         viewModelScope.launch {
             try {
@@ -181,8 +187,6 @@ class PassengerHomeViewModel @Inject constructor(
     private data class FormStatus(
         val isConfirmingCancel: Boolean = false,
         val isCancelling: Boolean = false,
-        /** Rejected or cancelled trips the passenger already saw ("Buscar otros viajes"). Not kept after a restart. */
-        val dismissed: Set<ReservationId> = emptySet(),
     )
 
     private data class RefreshStatus(

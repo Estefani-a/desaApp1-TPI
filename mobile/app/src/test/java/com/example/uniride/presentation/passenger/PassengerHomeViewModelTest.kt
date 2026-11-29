@@ -14,10 +14,12 @@ import com.example.uniride.domain.model.PassengerTripStage
 import com.example.uniride.domain.model.ReservationId
 import com.example.uniride.domain.model.ReservationRejection
 import com.example.uniride.domain.model.ReservationStatus
+import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
 import com.example.uniride.domain.usecase.reservation.CancelReservationUseCase
+import com.example.uniride.domain.usecase.reservation.DismissEndedReservationUseCase
 import com.example.uniride.domain.usecase.reservation.DismissReservationRejectionUseCase
 import com.example.uniride.domain.usecase.reservation.ObserveMyActiveTripUseCase
 import com.example.uniride.domain.usecase.trip.RefreshMyTripsUseCase
@@ -36,6 +38,7 @@ import org.junit.Rule
 import org.junit.Test
 import java.time.Clock
 import java.time.Instant
+import java.time.LocalDate
 import java.time.ZoneId
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -62,6 +65,7 @@ class PassengerHomeViewModelTest {
             observeConnectivity = ObserveConnectivityUseCase(network),
             refreshMyTrips = RefreshMyTripsUseCase(trips),
             dismissRejection = DismissReservationRejectionUseCase(reservations),
+            dismissEnded = DismissEndedReservationUseCase(reservations),
             cancelReservation = CancelReservationUseCase(trips, reservations, clock),
             clock = clock,
         )
@@ -193,6 +197,42 @@ class PassengerHomeViewModelTest {
     }
 
     @Test
+    fun `Buscar otros viajes guarda el descarte para que no vuelva al reabrir`() = runTest(mainDispatcherRule.testDispatcher) {
+        reservations.reservations.value = listOf(reservation(ReservationStatus.RECHAZADA))
+
+        viewModel().onAction(PassengerHomeAction.DismissEnded)
+
+        assertEquals(setOf(ReservationId("res-1")), reservations.dismissedEnded.value)
+        assertEquals(ContentState.Empty, viewModel().uiState.value.content)
+    }
+
+    @Test
+    fun `descartar el rechazo de un viaje deja ver el rechazo de otro`() = runTest(mainDispatcherRule.testDispatcher) {
+        val other = trip(date = LocalDate.of(2026, 11, 21)).copy(id = TripId("otro"))
+        trips.trips.value = listOf(trip(), other)
+        reservations.reservations.value = listOf(
+            reservation(ReservationStatus.RECHAZADA),
+            reservation(ReservationStatus.RECHAZADA).copy(id = ReservationId("res-otro"), tripId = TripId("otro")),
+        )
+        val viewModel = viewModel()
+        assertEquals(TRIP_ID, viewModel.content().myTrip.trip.id)
+
+        viewModel.onAction(PassengerHomeAction.DismissEnded)
+
+        assertEquals(TripId("otro"), viewModel.content().myTrip.trip.id)
+    }
+
+    @Test
+    fun `Buscar otros viajes solo descarta viajes que ya terminaron`() = runTest(mainDispatcherRule.testDispatcher) {
+        reservations.reservations.value = listOf(reservation(ReservationStatus.ACEPTADA))
+        val viewModel = viewModel()
+
+        viewModel.onAction(PassengerHomeAction.DismissEnded)
+
+        assertTrue(reservations.dismissedEnded.value.isEmpty())
+    }
+
+    @Test
     fun `un viaje cancelado por el conductor es la variante de B7`() = runTest(mainDispatcherRule.testDispatcher) {
         trips.trips.value = listOf(trip(status = TripStatus.CANCELADO))
         reservations.reservations.value = listOf(reservation(ReservationStatus.CANCELADA))
@@ -227,6 +267,21 @@ class PassengerHomeViewModelTest {
         assertTrue("cancel:res-1" in reservations.calls)
         assertFalse(viewModel.uiState.value.isConfirmingCancel)
     }
+
+    @Test
+    fun `si el conductor acepto mientras el dialogo estaba abierto no se cancela la reserva`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            reservations.reservations.value = listOf(reservation(ReservationStatus.PENDIENTE))
+            val viewModel = viewModel()
+            viewModel.onAction(PassengerHomeAction.AskCancel)
+            reservations.reservations.value = listOf(reservation(ReservationStatus.ACEPTADA))
+
+            viewModel.effects.test {
+                viewModel.onAction(PassengerHomeAction.ConfirmCancel)
+                assertEquals(PassengerHomeEffect.ShowMessage(R.string.passenger_home_cancel_answered), awaitItem())
+            }
+            assertTrue(reservations.calls.none { it.startsWith("cancel") })
+        }
 
     @Test
     fun `llamar y escribir por WhatsApp usan el telefono del conductor si la reserva esta aceptada`() =
