@@ -7,7 +7,7 @@ import androidx.navigation.compose.composable
 import com.example.uniride.domain.model.AppMode
 import com.example.uniride.presentation.publish.PublishTripRoute
 import com.example.uniride.presentation.reservations.DriverPanelRoute
-import com.example.uniride.presentation.reservations.MyTripRoute
+import com.example.uniride.presentation.mytrip.MyTripRoute
 import kotlinx.serialization.Serializable
 
 /** B10 / C9 Mis viajes: the trips of the user in the mode in use. */

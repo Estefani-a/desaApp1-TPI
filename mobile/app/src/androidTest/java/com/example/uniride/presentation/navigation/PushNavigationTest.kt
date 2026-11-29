@@ -15,7 +15,7 @@ import com.example.uniride.domain.model.TripId
 import com.example.uniride.presentation.mytrips.MyTripsRoute
 import com.example.uniride.presentation.home.HomeRoute
 import com.example.uniride.presentation.reservations.DriverPanelRoute
-import com.example.uniride.presentation.reservations.MyTripRoute
+import com.example.uniride.presentation.mytrip.MyTripRoute
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test

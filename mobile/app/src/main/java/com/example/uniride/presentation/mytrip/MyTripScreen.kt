@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -46,6 +45,7 @@ import com.example.uniride.domain.model.TripVehicle
 import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.usecase.reservation.TripDetail
 import com.example.uniride.domain.validation.SeatRequestDecision
+import com.example.uniride.presentation.common.ConfirmDialog
 import com.example.uniride.presentation.common.ContactButton
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.ContentStateHost
@@ -359,32 +359,17 @@ private fun ContactCard(
 @Composable
 private fun CancelDialog(content: MyTripContent, onAction: (MyTripAction) -> Unit) {
     val isRequest = content.stage == PassengerTripStage.PENDING
-    AlertDialog(
-        onDismissRequest = { onAction(MyTripAction.DismissCancel) },
-        title = {
-            Text(stringResource(if (isRequest) R.string.passenger_home_cancel_title else R.string.my_trip_cancel_title))
+    ConfirmDialog(
+        title = stringResource(if (isRequest) R.string.passenger_home_cancel_title else R.string.my_trip_cancel_title),
+        message = if (isRequest) {
+            stringResource(R.string.passenger_home_cancel_message, firstNameOf(content.trip.driver.displayName).orEmpty())
+        } else {
+            stringResource(R.string.my_trip_cancel_message)
         },
-        text = {
-            Text(
-                if (isRequest) {
-                    stringResource(R.string.passenger_home_cancel_message, firstNameOf(content.trip.driver.displayName).orEmpty())
-                } else {
-                    stringResource(R.string.my_trip_cancel_message)
-                },
-            )
-        },
-        dismissButton = {
-            TextButton(onClick = { onAction(MyTripAction.DismissCancel) }) {
-                Text(stringResource(R.string.passenger_home_cancel_back))
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = { onAction(MyTripAction.ConfirmCancel) }) {
-                Text(
-                    stringResource(if (isRequest) R.string.passenger_home_cancel_confirm else R.string.my_trip_cancel_confirm),
-                )
-            }
-        },
+        confirm = stringResource(if (isRequest) R.string.passenger_home_cancel_confirm else R.string.my_trip_cancel_confirm),
+        dismiss = stringResource(R.string.passenger_home_cancel_back),
+        onConfirm = { onAction(MyTripAction.ConfirmCancel) },
+        onDismiss = { onAction(MyTripAction.DismissCancel) },
     )
 }
 

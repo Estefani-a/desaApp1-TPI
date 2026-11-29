@@ -8,7 +8,7 @@ import com.example.uniride.presentation.detail.TripDetailRoute
 import com.example.uniride.presentation.profile.EditProfileRoute
 import com.example.uniride.presentation.publish.PublishTripRoute
 import com.example.uniride.presentation.reservations.DriverPanelRoute
-import com.example.uniride.presentation.reservations.MyTripRoute
+import com.example.uniride.presentation.mytrip.MyTripRoute
 import kotlinx.serialization.Serializable
 
 /** Dynamic start (RF04): what it shows depends on the mode and on the state of the user. */

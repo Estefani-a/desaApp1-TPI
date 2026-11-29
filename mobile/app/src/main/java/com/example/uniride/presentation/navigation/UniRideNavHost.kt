@@ -12,11 +12,12 @@ import com.example.uniride.presentation.auth.LoginContent
 import com.example.uniride.presentation.auth.authGraph
 import com.example.uniride.presentation.detail.detailGraph
 import com.example.uniride.presentation.home.DefaultDriverHome
-import com.example.uniride.presentation.home.DriverHome
 import com.example.uniride.presentation.home.DefaultPassengerHome
-import com.example.uniride.presentation.home.PassengerHome
+import com.example.uniride.presentation.home.DriverHome
 import com.example.uniride.presentation.home.HomeRoute
+import com.example.uniride.presentation.home.PassengerHome
 import com.example.uniride.presentation.home.homeGraph
+import com.example.uniride.presentation.mytrip.myTripGraph
 import com.example.uniride.presentation.mytrips.DefaultMyTripsContent
 import com.example.uniride.presentation.mytrips.MyTripsContent
 import com.example.uniride.presentation.mytrips.myTripsGraph
@@ -58,6 +59,7 @@ fun UniRideNavHost(
             myTripsGraph(navController, appMode = { appMode }, myTripsContent = myTripsContent)
             detailGraph(navController)
             publishGraph(navController)
+            myTripGraph(navController)
             reservationsGraph(navController)
             profileGraph(navController, profileContent = profileContent)
         }
