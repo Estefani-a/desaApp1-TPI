@@ -54,17 +54,21 @@ import com.example.uniride.domain.validation.SeatRequestDecision
 import com.example.uniride.presentation.common.BusinessZone
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.ContentStateHost
+import com.example.uniride.presentation.common.DriverCard
 import com.example.uniride.presentation.common.InlineFeedbackBanner
 import com.example.uniride.presentation.common.OfflineBanner
 import com.example.uniride.presentation.common.PreviewData
 import com.example.uniride.presentation.common.PrimaryButton
+import com.example.uniride.presentation.common.RejectionNotice
+import com.example.uniride.presentation.common.RouteCard
 import com.example.uniride.presentation.common.SecondaryButton
 import com.example.uniride.presentation.common.StatusChip
 import com.example.uniride.presentation.common.UniRideTopBar
+import com.example.uniride.presentation.common.VehicleCard
+import com.example.uniride.presentation.common.firstNameOf
 import com.example.uniride.presentation.common.formatMoney
 import com.example.uniride.presentation.common.labelRes
 import com.example.uniride.presentation.common.tone
-import com.example.uniride.presentation.reservations.components.RejectionNotice
 import com.example.uniride.presentation.reservations.components.ReservationStatusRow
 import com.example.uniride.presentation.reservations.messageRes
 import com.example.uniride.presentation.reservations.passengerMessageRes
@@ -195,7 +199,7 @@ internal fun ConfirmRequestDialog(detail: TripDetail, onAction: (TripDetailActio
             Text(
                 stringResource(
                     R.string.detail_request_confirm_message,
-                    firstNameOf(trip.driver.displayName),
+                    firstNameOf(trip.driver.displayName).orEmpty(),
                     formatMoney(trip.contributionPerSeat),
                 ),
             )

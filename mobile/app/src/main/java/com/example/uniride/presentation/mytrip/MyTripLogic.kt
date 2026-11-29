@@ -56,15 +56,3 @@ internal fun TripDetail.visibleVehicle(): TripVehicle =
 /** Phone to call or write to; `null` unless the reservation is accepted and the phone is known. */
 internal fun TripDetail.contactPhone(): String? =
     trip.driver.phone?.takeIf { isAccepted && it.isNotBlank() }
-
-/** `+5491155550001` -> `11 5555-0001` as the guide; any other shape is shown as it came. */
-internal fun formatPhone(phone: String): String {
-    val digits = phone.filter(Char::isDigit)
-    val national = when {
-        digits.startsWith("549") && digits.length == 13 -> digits.drop(3)
-        digits.startsWith("54") && digits.length == 12 -> digits.drop(2)
-        digits.length == 10 -> digits
-        else -> return phone
-    }
-    return "${national.take(2)} ${national.substring(2, 6)}-${national.substring(6)}"
-}

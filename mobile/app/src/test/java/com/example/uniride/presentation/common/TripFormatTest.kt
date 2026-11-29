@@ -1,4 +1,4 @@
-package com.example.uniride.presentation.detail
+package com.example.uniride.presentation.common
 
 import com.example.uniride.domain.model.TripSchedule
 import org.junit.Assert.assertEquals
@@ -7,7 +7,7 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.LocalTime
 
-class TripDetailFormatTest {
+class TripFormatTest {
 
     private val date = LocalDate.of(2026, 11, 20)
 
@@ -38,12 +38,6 @@ class TripDetailFormatTest {
         assertEquals("AB 123 CD", formatPlate("AB123CD"))
         assertEquals("ABC 123", formatPlate("abc123"))
         assertEquals("X1", formatPlate("X1"))
-    }
-
-    @Test
-    fun `el dialogo habla de la conductora por su nombre de pila`() {
-        assertEquals("Martina", firstNameOf("Martina G."))
-        assertEquals("Lucía", firstNameOf("Lucía"))
     }
 
     @Test

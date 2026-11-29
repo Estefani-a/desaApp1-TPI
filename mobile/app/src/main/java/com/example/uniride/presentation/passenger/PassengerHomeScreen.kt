@@ -1,8 +1,5 @@
 package com.example.uniride.presentation.passenger
 
-import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,13 +7,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -38,7 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.uniride.R
-import com.example.uniride.domain.model.Direction
 import com.example.uniride.domain.model.Participant
 import com.example.uniride.domain.model.Reservation
 import com.example.uniride.domain.model.ReservationId
@@ -50,26 +44,29 @@ import com.example.uniride.domain.model.TripVehicle
 import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.usecase.reservation.MyTrip
 import com.example.uniride.presentation.common.BusinessZone
+import com.example.uniride.presentation.common.ContactButton
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.InitialsAvatar
 import com.example.uniride.presentation.common.LocalAppSnackbar
 import com.example.uniride.presentation.common.PendingSyncChip
 import com.example.uniride.presentation.common.PreviewData
 import com.example.uniride.presentation.common.PrimaryButton
+import com.example.uniride.presentation.common.RejectionNotice
 import com.example.uniride.presentation.common.SecondaryButton
 import com.example.uniride.presentation.common.StatusChip
 import com.example.uniride.presentation.common.StatusTone
 import com.example.uniride.presentation.common.TripProgressStep
 import com.example.uniride.presentation.common.TripProgressStepper
 import com.example.uniride.presentation.common.dateLabel
-import com.example.uniride.presentation.common.formatMoney
 import com.example.uniride.presentation.common.firstNameOf
+import com.example.uniride.presentation.common.formatMoney
 import com.example.uniride.presentation.common.formatRating
 import com.example.uniride.presentation.common.formatShortDate
 import com.example.uniride.presentation.common.formatTime
+import com.example.uniride.presentation.common.openDialer
+import com.example.uniride.presentation.common.openWhatsApp
 import com.example.uniride.presentation.feed.ActiveTripSlot
 import com.example.uniride.presentation.feed.FeedRoute
-import com.example.uniride.presentation.reservations.components.RejectionNotice
 import com.example.uniride.presentation.reservations.passengerMessageRes
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
@@ -99,12 +96,12 @@ fun PassengerHomeRoute(
             when (effect) {
                 is PassengerHomeEffect.NavigateToMyTrip -> onOpenMyTrip(effect.tripId)
                 is PassengerHomeEffect.ShowMessage -> appSnackbar?.show(resources.getString(effect.messageRes))
-                is PassengerHomeEffect.Dial -> context.startOrExplain(
-                    Intent(Intent.ACTION_DIAL, Uri.parse("tel:${effect.phone}")),
-                ) { appSnackbar?.show(resources.getString(R.string.passenger_home_no_app)) }
-                is PassengerHomeEffect.OpenWhatsApp -> context.startOrExplain(
-                    Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${effect.phone.filter(Char::isDigit)}")),
-                ) { appSnackbar?.show(resources.getString(R.string.passenger_home_no_app)) }
+                is PassengerHomeEffect.Dial -> if (!context.openDialer(effect.phone)) {
+                    appSnackbar?.show(resources.getString(R.string.passenger_home_no_app))
+                }
+                is PassengerHomeEffect.OpenWhatsApp -> if (!context.openWhatsApp(effect.phone)) {
+                    appSnackbar?.show(resources.getString(R.string.passenger_home_no_app))
+                }
             }
         }
     }
@@ -120,14 +117,6 @@ fun PassengerHomeRoute(
             driverName = content.myTrip.trip.driver.displayName,
             onAction = viewModel::onAction,
         )
-    }
-}
-
-private suspend fun android.content.Context.startOrExplain(intent: Intent, onMissing: suspend () -> Unit) {
-    try {
-        startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        onMissing()
     }
 }
 
@@ -198,7 +187,7 @@ fun ActiveTripCard(
             StatusLine(content)
             Text(
                 text = when (kind) {
-                    ActiveTripKind.PENDING -> stringResource(R.string.passenger_home_waiting_for, firstName(trip.driver.displayName))
+                    ActiveTripKind.PENDING -> stringResource(R.string.passenger_home_waiting_for, firstNameOf(trip.driver.displayName).orEmpty())
                     ActiveTripKind.CONFIRMED -> if (trip.schedule.departureDate == LocalDate.now(BusinessZone)) {
                         stringResource(R.string.passenger_home_you_have_a_seat, departure)
                     } else {
@@ -286,7 +275,7 @@ private fun MutedLabel(text: String) {
 private fun TripSummary(trip: Trip, campusName: String?) {
     val campus = campusName ?: trip.campus.value
     val neighborhood = trip.route.destinationNeighborhood
-    val (origin, destination) = if (trip.route.direction == Direction.IDA) neighborhood to campus else campus to neighborhood
+    val (origin, destination) = trip.route.originAndDestination(atCampus = campus, atNeighborhood = neighborhood)
     val day = dateLabel(trip.schedule.departureDate)
     val meta = if (trip.contributionPerSeat > 0) {
         stringResource(R.string.passenger_home_trip_meta, day, formatMoney(trip.contributionPerSeat))
@@ -373,31 +362,13 @@ private fun DriverRow(trip: Trip, onAction: (PassengerHomeAction) -> Unit) {
         if (driver.phone != null) {
             ContactButton(
                 iconRes = R.drawable.ic_phone,
-                description = stringResource(R.string.passenger_home_call, firstName(driver.displayName)),
+                description = stringResource(R.string.passenger_home_call, firstNameOf(driver.displayName).orEmpty()),
                 onClick = { onAction(PassengerHomeAction.CallDriver) },
             )
             ContactButton(
                 iconRes = R.drawable.ic_message,
-                description = stringResource(R.string.passenger_home_whatsapp, firstName(driver.displayName)),
+                description = stringResource(R.string.passenger_home_whatsapp, firstNameOf(driver.displayName).orEmpty()),
                 onClick = { onAction(PassengerHomeAction.MessageDriver) },
-            )
-        }
-    }
-}
-
-@Composable
-internal fun ContactButton(iconRes: Int, description: String, onClick: () -> Unit) {
-    IconButton(onClick = onClick, modifier = Modifier.size(Dimens.MinTouchTarget)) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerLowest,
-            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-            modifier = Modifier.size(40.dp),
-        ) {
-            Icon(
-                painter = painterResource(iconRes),
-                contentDescription = description,
-                modifier = Modifier.padding(10.dp),
             )
         }
     }
@@ -436,7 +407,7 @@ private fun CancelRequestDialog(driverName: String, onAction: (PassengerHomeActi
     AlertDialog(
         onDismissRequest = { onAction(PassengerHomeAction.DismissCancel) },
         title = { Text(stringResource(R.string.passenger_home_cancel_title)) },
-        text = { Text(stringResource(R.string.passenger_home_cancel_message, firstName(driverName))) },
+        text = { Text(stringResource(R.string.passenger_home_cancel_message, firstNameOf(driverName).orEmpty())) },
         dismissButton = {
             TextButton(onClick = { onAction(PassengerHomeAction.DismissCancel) }) {
                 Text(stringResource(R.string.passenger_home_cancel_back))
@@ -449,9 +420,6 @@ private fun CancelRequestDialog(driverName: String, onAction: (PassengerHomeActi
         },
     )
 }
-
-/** "Martina G." -> "Martina". */
-private fun firstName(displayName: String): String = firstNameOf(displayName).orEmpty()
 
 private val previewMyTrip = MyTrip(
     trip = PreviewData.trip.copy(

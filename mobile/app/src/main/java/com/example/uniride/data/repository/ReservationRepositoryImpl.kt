@@ -15,17 +15,18 @@ import com.example.uniride.domain.model.ReservationId
 import com.example.uniride.domain.model.ReservationRejection
 import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.model.TripId
+import com.example.uniride.domain.model.publicNameOf
 import com.example.uniride.domain.repository.ReservationRepository
+import java.time.Clock
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import java.time.Clock
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * [ReservationRepository] over Room, the single source of truth (CONVENCIONES §6.1).
@@ -97,7 +98,7 @@ class ReservationRepositoryImpl @Inject constructor(
             reservationId = UUID.randomUUID().toString(),
             tripId = tripId.value,
             passengerId = user.id,
-            passengerName = publicName(user.fullName),
+            passengerName = publicNameOf(user.fullName),
             passengerRating = user.ratingAvg,
             // RNF07: the own phone is not part of the request; the server decides who sees it
             passengerPhone = null,
@@ -139,13 +140,5 @@ class ReservationRepositoryImpl @Inject constructor(
     private fun <T, R> AppResult<T>.map(transform: (T) -> R): AppResult<R> = when (this) {
         is AppResult.Success -> AppResult.Success(transform(data))
         is AppResult.Failure -> this
-    }
-
-    private companion object {
-        /** How others see the user until the server answers: "Lucía F." (RNF07, docs/API.md §3.2). */
-        fun publicName(fullName: String): String {
-            val parts = fullName.trim().split(Regex("\\s+"))
-            return if (parts.size < 2) parts.first() else "${parts.first()} ${parts.last().first()}."
-        }
     }
 }

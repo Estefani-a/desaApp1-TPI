@@ -29,7 +29,18 @@ data class TripRoute(
     val meetingPoint: String,
     val destinationNeighborhood: String,
     val destinationReference: String?,
-)
+) {
+    /** `IDA`: the trip ends at the campus; `VUELTA`: it starts there. */
+    val goesToCampus: Boolean get() = direction == Direction.IDA
+
+    /**
+     * Where the trip starts and where it ends, given what is at the campus and what is at the
+     * neighborhood: `IDA` goes to the campus, `VUELTA` leaves it. The screens call this instead
+     * of repeating the `if` on the direction.
+     */
+    fun <T> originAndDestination(atCampus: T, atNeighborhood: T): Pair<T, T> =
+        if (goesToCampus) atNeighborhood to atCampus else atCampus to atNeighborhood
+}
 
 /** When the trip leaves, in the time of Buenos Aires. */
 data class TripSchedule(

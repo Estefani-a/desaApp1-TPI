@@ -39,7 +39,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.uniride.R
-import com.example.uniride.domain.model.Direction
 import com.example.uniride.domain.model.Trip
 import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.presentation.theme.Dimens
@@ -74,11 +73,7 @@ fun TripCard(
     val campus = campusName ?: trip.campus.value
     val campusStop = Stop(title = campus, detail = trip.route.meetingPoint)
     val neighborhoodStop = Stop(title = trip.route.destinationNeighborhood, detail = trip.route.destinationReference)
-    val (origin, destination) = if (trip.route.direction == Direction.IDA) {
-        neighborhoodStop to campusStop
-    } else {
-        campusStop to neighborhoodStop
-    }
+    val (origin, destination) = trip.route.originAndDestination(atCampus = campusStop, atNeighborhood = neighborhoodStop)
 
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),

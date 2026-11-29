@@ -1,9 +1,5 @@
 package com.example.uniride.presentation.reservations
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -41,6 +37,8 @@ import com.example.uniride.presentation.common.LocalAppSnackbar
 import com.example.uniride.presentation.common.OfflineBanner
 import com.example.uniride.presentation.common.PreviewData
 import com.example.uniride.presentation.common.UniRideTopBar
+import com.example.uniride.presentation.common.openDialer
+import com.example.uniride.presentation.common.openWhatsApp
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
 import java.time.Instant
@@ -79,22 +77,10 @@ fun DriverPanelEffects(
                 is DriverPanelEffect.NavigateToTrip -> onOpenTrip(effect.tripId)
                 is DriverPanelEffect.ShowMessage -> say(effect.messageRes)
                 DriverPanelEffect.TripFinished -> onFinished()
-                is DriverPanelEffect.Dial -> context.startOrExplain(
-                    Intent(Intent.ACTION_DIAL, Uri.parse("tel:${effect.phone}")),
-                ) { say(R.string.passenger_home_no_app) }
-                is DriverPanelEffect.OpenWhatsApp -> context.startOrExplain(
-                    Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${effect.phone.filter(Char::isDigit)}")),
-                ) { say(R.string.passenger_home_no_app) }
+                is DriverPanelEffect.Dial -> if (!context.openDialer(effect.phone)) say(R.string.passenger_home_no_app)
+                is DriverPanelEffect.OpenWhatsApp -> if (!context.openWhatsApp(effect.phone)) say(R.string.passenger_home_no_app)
             }
         }
-    }
-}
-
-private suspend fun Context.startOrExplain(intent: Intent, onMissing: suspend () -> Unit) {
-    try {
-        startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        onMissing()
     }
 }
 

@@ -65,9 +65,9 @@ import com.example.uniride.presentation.common.PrimaryButton
 import com.example.uniride.presentation.common.SpanishArgentina
 import com.example.uniride.presentation.common.TripCard
 import com.example.uniride.presentation.common.UniRideTopBar
-import com.example.uniride.presentation.detail.InfoCard
-import com.example.uniride.presentation.detail.estimatedMinutes
-import com.example.uniride.presentation.detail.formatPlate
+import com.example.uniride.presentation.common.InfoCard
+import com.example.uniride.presentation.common.estimatedMinutes
+import com.example.uniride.presentation.common.formatPlate
 import com.example.uniride.presentation.publish.components.PublishTripForm
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme

@@ -49,3 +49,13 @@ data class Participant(
     val rating: Double?,
     val phone: String?,
 )
+
+/**
+ * How other students see someone until the server answers: "Nicolás Benítez" becomes "Nicolás B."
+ * (RNF07, docs/API.md §3.2).
+ */
+fun publicNameOf(fullName: String): String {
+    val parts = fullName.split(' ').filter { it.isNotEmpty() }
+    val first = parts.firstOrNull() ?: return ""
+    return if (parts.size < 2) first else "$first ${parts.last().first().uppercaseChar()}."
+}

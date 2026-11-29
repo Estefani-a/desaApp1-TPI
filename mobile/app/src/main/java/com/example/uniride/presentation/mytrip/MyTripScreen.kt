@@ -1,8 +1,5 @@
 package com.example.uniride.presentation.mytrip
 
-import android.content.ActivityNotFoundException
-import android.content.Context
-import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -32,11 +29,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import android.net.Uri
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.uniride.R
@@ -53,8 +47,11 @@ import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.usecase.reservation.TripDetail
 import com.example.uniride.domain.validation.SeatRequestDecision
 import com.example.uniride.presentation.common.BusinessZone
+import com.example.uniride.presentation.common.ContactButton
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.ContentStateHost
+import com.example.uniride.presentation.common.DriverCard
+import com.example.uniride.presentation.common.InfoCard
 import com.example.uniride.presentation.common.InitialsAvatar
 import com.example.uniride.presentation.common.InlineFeedbackBanner
 import com.example.uniride.presentation.common.LocalAppSnackbar
@@ -62,20 +59,20 @@ import com.example.uniride.presentation.common.OfflineBanner
 import com.example.uniride.presentation.common.PendingSyncChip
 import com.example.uniride.presentation.common.PreviewData
 import com.example.uniride.presentation.common.PrimaryButton
+import com.example.uniride.presentation.common.RejectionNotice
+import com.example.uniride.presentation.common.RouteCard
 import com.example.uniride.presentation.common.StatusChip
 import com.example.uniride.presentation.common.TripProgressStepper
 import com.example.uniride.presentation.common.UniRideTopBar
+import com.example.uniride.presentation.common.VehicleCard
 import com.example.uniride.presentation.common.dateLabel
+import com.example.uniride.presentation.common.firstNameOf
 import com.example.uniride.presentation.common.formatMoney
+import com.example.uniride.presentation.common.formatPhone
 import com.example.uniride.presentation.common.formatRating
 import com.example.uniride.presentation.common.formatTime
-import com.example.uniride.presentation.detail.DriverCard
-import com.example.uniride.presentation.detail.InfoCard
-import com.example.uniride.presentation.detail.RouteCard
-import com.example.uniride.presentation.detail.VehicleCard
-import com.example.uniride.presentation.detail.firstNameOf
-import com.example.uniride.presentation.passenger.ContactButton
-import com.example.uniride.presentation.reservations.components.RejectionNotice
+import com.example.uniride.presentation.common.openDialer
+import com.example.uniride.presentation.common.openWhatsApp
 import com.example.uniride.presentation.reservations.passengerMessageRes
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
@@ -109,12 +106,12 @@ fun MyTripRoute(
                     onGoHome()
                 }
                 is MyTripEffect.ShowMessage -> snackbarHostState.showSnackbar(resources.getString(effect.messageRes))
-                is MyTripEffect.Dial -> context.startOrExplain(
-                    Intent(Intent.ACTION_DIAL, Uri.parse("tel:${effect.phone}")),
-                ) { snackbarHostState.showSnackbar(resources.getString(R.string.passenger_home_no_app)) }
-                is MyTripEffect.OpenWhatsApp -> context.startOrExplain(
-                    Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/${effect.phone.filter(Char::isDigit)}")),
-                ) { snackbarHostState.showSnackbar(resources.getString(R.string.passenger_home_no_app)) }
+                is MyTripEffect.Dial -> if (!context.openDialer(effect.phone)) {
+                    snackbarHostState.showSnackbar(resources.getString(R.string.passenger_home_no_app))
+                }
+                is MyTripEffect.OpenWhatsApp -> if (!context.openWhatsApp(effect.phone)) {
+                    snackbarHostState.showSnackbar(resources.getString(R.string.passenger_home_no_app))
+                }
             }
         }
     }
@@ -126,14 +123,6 @@ fun MyTripRoute(
         modifier = modifier,
         snackbarHostState = snackbarHostState,
     )
-}
-
-private suspend fun Context.startOrExplain(intent: Intent, onMissing: suspend () -> Unit) {
-    try {
-        startActivity(intent)
-    } catch (_: ActivityNotFoundException) {
-        onMissing()
-    }
 }
 
 /**
@@ -342,7 +331,7 @@ private fun ContactCard(
                 }
             }
             if (phone != null) {
-                val name = firstNameOf(driver.displayName)
+                val name = firstNameOf(driver.displayName).orEmpty()
                 ContactButton(
                     iconRes = R.drawable.ic_phone,
                     description = stringResource(R.string.passenger_home_call, name),
@@ -373,7 +362,7 @@ private fun CancelDialog(detail: TripDetail, onAction: (MyTripAction) -> Unit) {
         text = {
             Text(
                 if (isRequest) {
-                    stringResource(R.string.passenger_home_cancel_message, firstNameOf(detail.trip.driver.displayName))
+                    stringResource(R.string.passenger_home_cancel_message, firstNameOf(detail.trip.driver.displayName).orEmpty())
                 } else {
                     stringResource(R.string.my_trip_cancel_message)
                 },

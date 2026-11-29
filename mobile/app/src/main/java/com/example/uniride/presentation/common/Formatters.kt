@@ -45,3 +45,15 @@ fun dateLabel(date: LocalDate, today: LocalDate = LocalDate.now(BusinessZone)): 
     today.plusDays(1) -> stringResource(R.string.common_tomorrow)
     else -> formatDayMonth(date)
 }
+
+/** `+5491155550001` -> `11 5555-0001` as the guide; any other shape is shown as it came. */
+fun formatPhone(phone: String): String {
+    val digits = phone.filter(Char::isDigit)
+    val national = when {
+        digits.startsWith("549") && digits.length == 13 -> digits.drop(3)
+        digits.startsWith("54") && digits.length == 12 -> digits.drop(2)
+        digits.length == 10 -> digits
+        else -> return phone
+    }
+    return "${national.take(2)} ${national.substring(2, 6)}-${national.substring(6)}"
+}

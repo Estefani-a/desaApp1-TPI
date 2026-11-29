@@ -1,19 +1,13 @@
 package com.example.uniride.presentation.mytrips
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -32,13 +26,11 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -46,25 +38,17 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.uniride.R
 import com.example.uniride.domain.model.AppMode
 import com.example.uniride.domain.model.CampusCode
-import com.example.uniride.domain.model.Direction
 import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.model.TripId
-import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.domain.usecase.trip.MyTripsEntry
+import com.example.uniride.presentation.common.CompactTripRow
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.ContentStateHost
 import com.example.uniride.presentation.common.EmptyState
 import com.example.uniride.presentation.common.LocalAppSnackbar
 import com.example.uniride.presentation.common.OfflineBanner
-import com.example.uniride.presentation.common.PendingSyncChip
 import com.example.uniride.presentation.common.PreviewData
-import com.example.uniride.presentation.common.ReservationStatusChip
 import com.example.uniride.presentation.common.SecondaryButton
-import com.example.uniride.presentation.common.StatusChip
-import com.example.uniride.presentation.common.tone
-import com.example.uniride.presentation.common.TripStatusChip
-import com.example.uniride.presentation.common.dateLabel
-import com.example.uniride.presentation.common.formatTime
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
 
@@ -163,7 +147,7 @@ fun MyTripsScreen(
                         verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM),
                     ) {
                         items(entries, key = { it.trip.id.value }) { entry ->
-                            MyTripRow(
+                            CompactTripRow(
                                 entry = entry,
                                 campusName = state.campusNames[entry.trip.campus],
                                 onClick = { onAction(MyTripsAction.OpenTrip(entry.trip.id.value)) },
@@ -226,69 +210,6 @@ private fun MyTripsTabs(selected: MyTripsTab, onSelect: (MyTripsTab) -> Unit) {
             }
         }
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-    }
-}
-
-/** One trip: "Hoy · 22:15", "Sede Monserrat → Caballito" (with the seats, for the driver) and the state. */
-@Composable
-internal fun MyTripRow(entry: MyTripsEntry, campusName: String?, onClick: () -> Unit) {
-    val trip = entry.trip
-    val time = formatTime(trip.schedule.departureTime)
-    val campus = campusName ?: trip.campus.value
-    val (from, to) = if (trip.route.direction == Direction.IDA) {
-        trip.route.destinationNeighborhood to campus
-    } else {
-        campus to trip.route.destinationNeighborhood
-    }
-    val route = if (entry.reservationStatus == null) {
-        stringResource(R.string.my_trips_route_with_seats, from, to, trip.totalSeats - trip.availableSeats, trip.totalSeats)
-    } else {
-        stringResource(R.string.my_trips_route, from, to)
-    }
-    Card(
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shape = MaterialTheme.shapes.medium,
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(onClickLabel = stringResource(R.string.my_trips_open_description, time), onClick = onClick),
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Dimens.SpaceS),
-            modifier = Modifier.padding(Dimens.SpaceL),
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.my_trips_when, dateLabel(trip.schedule.departureDate), time),
-                    style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                )
-                Text(
-                    text = route,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            EntryStatus(entry)
-        }
-    }
-}
-
-/** What is not synced yet says so first; then the trip if it was cancelled, or the reservation. */
-@Composable
-private fun EntryStatus(entry: MyTripsEntry) {
-    val reservationStatus = entry.reservationStatus
-    when {
-        entry.isPendingSync -> PendingSyncChip(textRes = R.string.common_pending_sync_short)
-        reservationStatus == null || entry.trip.status == TripStatus.CANCELADO || entry.trip.status == TripStatus.FINALIZADO ->
-            TripStatusChip(entry.trip.status)
-        // B10 says "Confirmado" for an accepted reservation, like B5; the driver's panel keeps "Aceptada"
-        reservationStatus == ReservationStatus.ACEPTADA ->
-            StatusChip(text = stringResource(R.string.my_trips_passenger_confirmed), tone = reservationStatus.tone)
-        else -> ReservationStatusChip(reservationStatus)
     }
 }
 

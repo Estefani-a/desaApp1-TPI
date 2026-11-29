@@ -42,26 +42,26 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.example.uniride.R
-import com.example.uniride.domain.model.Direction
 import com.example.uniride.domain.model.Trip
 import com.example.uniride.domain.usecase.reservation.DriverPanel
 import com.example.uniride.domain.usecase.reservation.DriverRequest
+import com.example.uniride.presentation.common.ContactButton
 import com.example.uniride.presentation.common.ContentState
+import com.example.uniride.presentation.common.InfoCard
 import com.example.uniride.presentation.common.InitialsAvatar
 import com.example.uniride.presentation.common.PendingSyncChip
 import com.example.uniride.presentation.common.PrimaryButton
+import com.example.uniride.presentation.common.RejectionNotice
 import com.example.uniride.presentation.common.SecondaryButton
 import com.example.uniride.presentation.common.StatusChip
 import com.example.uniride.presentation.common.StatusTone
 import com.example.uniride.presentation.common.TripStatusChip
 import com.example.uniride.presentation.common.VerifiedRating
+import com.example.uniride.presentation.common.firstNameOf
 import com.example.uniride.presentation.common.formatMoney
+import com.example.uniride.presentation.common.formatPhone
 import com.example.uniride.presentation.common.formatRating
 import com.example.uniride.presentation.common.formatTime
-import com.example.uniride.presentation.detail.InfoCard
-import com.example.uniride.presentation.mytrip.formatPhone
-import com.example.uniride.presentation.passenger.ContactButton
-import com.example.uniride.presentation.reservations.components.RejectionNotice
 import com.example.uniride.presentation.theme.Dimens
 
 /*
@@ -159,11 +159,8 @@ fun TripStatusCard(
 ) {
     val campus = campusName ?: trip.campus.value
     val neighborhood = trip.route.destinationNeighborhood
-    val route = if (trip.route.direction == Direction.IDA) {
-        stringResource(R.string.my_trips_route, neighborhood, campus)
-    } else {
-        stringResource(R.string.my_trips_route, campus, neighborhood)
-    }
+    val (origin, destination) = trip.route.originAndDestination(atCampus = campus, atNeighborhood = neighborhood)
+    val route = stringResource(R.string.my_trips_route, origin, destination)
     val price = if (trip.contributionPerSeat > 0) {
         stringResource(R.string.driver_panel_price_per_seat, formatMoney(trip.contributionPerSeat))
     } else {
@@ -389,7 +386,7 @@ private fun AnswerButtons(
 private fun ConfirmedRow(request: DriverRequest, onAction: (DriverPanelAction) -> Unit, modifier: Modifier = Modifier) {
     val passenger = request.reservation.passenger
     val id = request.reservation.id.value
-    val firstName = passenger.displayName.substringBefore(' ')
+    val firstName = firstNameOf(passenger.displayName).orEmpty()
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(Dimens.SpaceS)) {
         request.rejection?.let { rejection ->
             RejectionNotice(
@@ -470,7 +467,7 @@ fun DriverPanelOverlays(
         val name = request.reservation.passenger.displayName
         AlertDialog(
             onDismissRequest = { onAction(DriverPanelAction.DismissReject) },
-            title = { Text(stringResource(R.string.driver_panel_reject_title, name.substringBefore(' '))) },
+            title = { Text(stringResource(R.string.driver_panel_reject_title, firstNameOf(name).orEmpty())) },
             text = { Text(stringResource(R.string.driver_panel_reject_message)) },
             dismissButton = {
                 TextButton(onClick = { onAction(DriverPanelAction.DismissReject) }) {
@@ -534,7 +531,7 @@ private fun RequestProfileSheet(
 ) {
     val passenger = request.reservation.passenger
     val id = request.reservation.id.value
-    val toCampus = trip.route.direction == Direction.IDA
+    val toCampus = trip.route.goesToCampus
     ModalBottomSheet(
         onDismissRequest = { onAction(DriverPanelAction.CloseProfile) },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),

@@ -36,4 +36,11 @@ class FormattersTest {
     fun `la fecha del encabezado del inicio es dia, numero y mes en cifras`() {
         assertEquals("mar 29/09", formatShortDate(LocalDate.of(2026, 9, 29)))
     }
+
+    @Test
+    fun `el telefono se muestra como en la guia`() {
+        assertEquals("11 5555-0001", formatPhone("+5491155550001"))
+        assertEquals("11 5555-0001", formatPhone("1155550001"))
+        assertEquals("+34 600 000 000", formatPhone("+34 600 000 000"))
+    }
 }

@@ -11,12 +11,13 @@ import com.example.uniride.domain.model.Participant
 import com.example.uniride.domain.model.Trip
 import com.example.uniride.domain.model.TripDraft
 import com.example.uniride.domain.model.TripId
+import com.example.uniride.domain.model.TripRoute
+import com.example.uniride.domain.model.TripSchedule
 import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.domain.model.TripVehicle
 import com.example.uniride.domain.model.User
 import com.example.uniride.domain.model.UserId
-import com.example.uniride.domain.model.TripRoute
-import com.example.uniride.domain.model.TripSchedule
+import com.example.uniride.domain.model.publicNameOf
 import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.campus.RefreshCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
@@ -28,6 +29,12 @@ import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.Duration
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -40,12 +47,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.time.Duration
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
-import javax.inject.Inject
 
 /**
  * C2 Publicar viaje and C3 Revisar publicación (RF02), two steps of one destination. The error of a
@@ -306,7 +307,7 @@ class PublishTripViewModel @Inject constructor(
             id = TripId(PREVIEW_ID),
             driver = Participant(
                 id = user?.id ?: UserId(""),
-                displayName = user?.profile?.fullName?.let(::shortName).orEmpty(),
+                displayName = user?.profile?.fullName?.let(::publicNameOf).orEmpty(),
                 rating = user?.rating?.average,
                 phone = null,
             ),
@@ -325,13 +326,6 @@ class PublishTripViewModel @Inject constructor(
             campusName = campuses.firstOrNull { it.code == draft.campus }?.name,
             vehicle = vehicle,
         )
-    }
-
-    /** "Nicolás Benítez" becomes "Nicolás B.", as the other drivers are shown (RNF07). */
-    private fun shortName(fullName: String): String {
-        val parts = fullName.split(' ').filter { it.isNotEmpty() }
-        val first = parts.firstOrNull() ?: return ""
-        return if (parts.size < 2) first else "$first ${parts.last().first().uppercaseChar()}."
     }
 
     private data class InputState(

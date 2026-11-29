@@ -1,6 +1,5 @@
 package com.example.uniride.presentation.driver
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,8 +50,8 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.uniride.R
 import com.example.uniride.core.result.DataError
-import com.example.uniride.domain.model.RejectedTrip
 import com.example.uniride.domain.model.Participant
+import com.example.uniride.domain.model.RejectedTrip
 import com.example.uniride.domain.model.Reservation
 import com.example.uniride.domain.model.ReservationId
 import com.example.uniride.domain.model.ReservationStatus
@@ -62,10 +61,13 @@ import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.model.Vehicle
 import com.example.uniride.domain.usecase.reservation.DriverPanel
 import com.example.uniride.domain.usecase.reservation.DriverRequest
+import com.example.uniride.domain.usecase.trip.MyTripsEntry
 import com.example.uniride.presentation.common.BusinessZone
+import com.example.uniride.presentation.common.CompactTripRow
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.ContentStateHost
 import com.example.uniride.presentation.common.Greeting
+import com.example.uniride.presentation.common.InfoCard
 import com.example.uniride.presentation.common.LocalAppSnackbar
 import com.example.uniride.presentation.common.OfflineBanner
 import com.example.uniride.presentation.common.PreviewData
@@ -75,9 +77,6 @@ import com.example.uniride.presentation.common.TripCard
 import com.example.uniride.presentation.common.dateLabel
 import com.example.uniride.presentation.common.formatTime
 import com.example.uniride.presentation.common.messageRes
-import com.example.uniride.domain.usecase.trip.MyTripsEntry
-import com.example.uniride.presentation.detail.InfoCard
-import com.example.uniride.presentation.mytrips.MyTripRow
 import com.example.uniride.presentation.reservations.DriverPanelAction
 import com.example.uniride.presentation.reservations.DriverPanelEffects
 import com.example.uniride.presentation.reservations.DriverPanelOverlays
@@ -269,7 +268,7 @@ private fun LazyListScope.tripItems(
         }
         // The same compact row as C9 Mis viajes: the feed card would show the driver herself
         items(others, key = { it.id.value }) { trip ->
-            MyTripRow(
+            CompactTripRow(
                 entry = MyTripsEntry(trip = trip, reservationStatus = null, isPendingSync = trip.id in content.pendingTripIds),
                 campusName = content.campusNames[trip.campus],
                 onClick = { onAction(DriverHomeAction.OpenTrip(trip.id.value)) },

@@ -1,4 +1,4 @@
-package com.example.uniride.presentation.detail
+package com.example.uniride.presentation.common
 
 import com.example.uniride.domain.model.TripSchedule
 import java.time.Duration
@@ -23,9 +23,6 @@ internal fun formatPlate(plate: String): String {
         else -> plate
     }
 }
-
-/** "Martina G." → "Martina": the dialog speaks of the driver by first name. */
-internal fun firstNameOf(displayName: String): String = displayName.substringBefore(' ')
 
 /** Which words go before the short date of the chip: today and tomorrow have their own. */
 internal enum class DayRelation { TODAY, TOMORROW, OTHER }

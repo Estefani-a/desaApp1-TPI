@@ -23,9 +23,6 @@ enum class Greeting(@param:StringRes val withNameRes: Int, @param:StringRes val 
     }
 }
 
-/** First name of "Nicolás Benítez", for the greeting; `null` if there is no name. */
-fun firstNameOf(fullName: String?): String? = fullName?.trim()?.substringBefore(' ')?.takeIf { it.isNotEmpty() }
-
 /**
  * Direction the feed shows when the user never chose one (or never saved it): before 14:00 they
  * most likely go to the campus ([Direction.IDA]), later they go home ([Direction.VUELTA], the one
