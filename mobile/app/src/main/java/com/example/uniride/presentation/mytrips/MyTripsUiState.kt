@@ -23,13 +23,20 @@ data class MyTripsUiState(
     val isOffline: Boolean = false,
     /** Pull to refresh in progress, with trips on screen. */
     val isRefreshing: Boolean = false,
-)
+) {
+    /** The driver can publish another trip from the end of Próximos. */
+    val showsPublishAction: Boolean
+        get() = mode == AppMode.CONDUCTOR && selectedTab == MyTripsTab.UPCOMING
+}
 
 sealed interface MyTripsAction {
     /** The mode of the shell changed (or the screen opened): it decides which trips to show. */
     data class ModeChanged(val mode: AppMode) : MyTripsAction
     data class SelectTab(val tab: MyTripsTab) : MyTripsAction
     data object Refresh : MyTripsAction
+
+    /** "Publicar otro viaje" (C9, driver mode). */
+    data object PublishTrip : MyTripsAction
     data class OpenTrip(val tripId: String) : MyTripsAction
 }
 
@@ -39,5 +46,8 @@ sealed interface MyTripsEffect {
 
     /** C4 Panel del conductor, for a trip the user drives. */
     data class NavigateToDriverPanel(val tripId: String) : MyTripsEffect
+
+    /** Opens C2 Publicar viaje. */
+    data object NavigateToPublish : MyTripsEffect
     data class ShowMessage(@param:StringRes val messageRes: Int) : MyTripsEffect
 }

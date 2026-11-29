@@ -61,7 +61,7 @@ class NavigationTest {
                     // Screens with Hilt ViewModels are swapped because this test has no Hilt
                     passengerHome = { _, _ -> },
                     driverHome = { _, _, _ -> },
-                    myTripsContent = { mode, _, _ ->
+                    myTripsContent = { mode, _, _, _ ->
                         // Stands for the tab chosen in Mis viajes: saved state, like the real one
                         var picked by rememberSaveable { mutableStateOf(false) }
                         Button(onClick = { picked = true }) { Text(if (picked) PICKED else mode.name) }

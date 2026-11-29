@@ -1,43 +1,81 @@
 package com.example.uniride.presentation.publish
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.uniride.R
 import com.example.uniride.domain.model.Campus
 import com.example.uniride.domain.model.CampusCode
+import com.example.uniride.domain.model.Participant
+import com.example.uniride.domain.model.Trip
+import com.example.uniride.domain.model.TripId
+import com.example.uniride.domain.model.TripRoute
+import com.example.uniride.domain.model.TripSchedule
+import com.example.uniride.domain.model.TripStatus
+import com.example.uniride.domain.model.TripVehicle
+import com.example.uniride.domain.model.UserId
+import com.example.uniride.domain.model.Vehicle
+import com.example.uniride.domain.model.Direction
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.ContentStateHost
 import com.example.uniride.presentation.common.EmptyState
+import com.example.uniride.presentation.common.InlineFeedbackBanner
 import com.example.uniride.presentation.common.LocalAppSnackbar
 import com.example.uniride.presentation.common.OfflineBanner
 import com.example.uniride.presentation.common.PrimaryButton
+import com.example.uniride.presentation.common.SpanishArgentina
+import com.example.uniride.presentation.common.TripCard
 import com.example.uniride.presentation.common.UniRideTopBar
+import com.example.uniride.presentation.detail.InfoCard
+import com.example.uniride.presentation.detail.estimatedMinutes
+import com.example.uniride.presentation.detail.formatPlate
 import com.example.uniride.presentation.publish.components.PublishTripForm
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
 import kotlinx.coroutines.launch
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 
 /**
  * Gets the [PublishTripViewModel] and turns its effects into Snackbars and navigation. After
@@ -85,9 +123,11 @@ fun PublishTripRoute(
 }
 
 /**
- * C2 Publicar un viaje (RF02): guided form with the button "Publicar viaje" at the bottom. Without
- * connection the form keeps working under the "Sin conexión" banner, because the trip is saved on
- * the phone and sent later.
+ * C2 Publicar viaje and C3 Revisar publicación (RF02), by [PublishTripUiState.step]. C2 is the
+ * form with "Revisar publicación" at the bottom; C3 shows the trip as the passengers will see it
+ * and "Publicar viaje". Without connection both keep working under the "Sin conexión" banner,
+ * because the trip is saved on the phone and sent later. Closing C2 with data asks first; back
+ * from C3 returns to C2 with everything that was typed.
  */
 @Composable
 fun PublishTripScreen(
@@ -97,15 +137,33 @@ fun PublishTripScreen(
     modifier: Modifier = Modifier,
     snackbarHostState: SnackbarHostState = remember { SnackbarHostState() },
 ) {
+    var showDiscardDialog by remember { mutableStateOf(false) }
+    val isReview = state.step == PublishStep.REVIEW
+    val close = { if (state.form.hasData && !state.isSubmitting) showDiscardDialog = true else onBack() }
+
+    BackHandler {
+        if (isReview) onAction(PublishTripAction.EditData) else close()
+    }
+
     // The shell with the bottom bar already leaves the space of the system bars
     Scaffold(
         modifier = modifier,
         topBar = {
-            UniRideTopBar(
-                title = stringResource(R.string.publish_title),
-                onBack = onBack,
-                windowInsets = WindowInsets(0),
-            )
+            if (isReview) {
+                UniRideTopBar(
+                    title = stringResource(R.string.publish_review_title),
+                    onBack = { onAction(PublishTripAction.EditData) },
+                    windowInsets = WindowInsets(0),
+                )
+            } else {
+                UniRideTopBar(
+                    title = stringResource(R.string.publish_title),
+                    onBack = close,
+                    navigationIconRes = R.drawable.ic_close,
+                    navigationDescription = stringResource(R.string.common_close),
+                    windowInsets = WindowInsets(0),
+                )
+            }
         },
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -125,15 +183,39 @@ fun PublishTripScreen(
                     )
                 },
             ) { campuses ->
-                FormWithButton(state = state, campuses = campuses, onAction = onAction)
+                val preview = state.preview
+                if (isReview && preview != null) {
+                    ReviewStep(state = state, preview = preview, onAction = onAction)
+                } else {
+                    FormStep(state = state, campuses = campuses, onAction = onAction)
+                }
             }
         }
     }
+
+    if (showDiscardDialog) {
+        AlertDialog(
+            onDismissRequest = { showDiscardDialog = false },
+            title = { Text(stringResource(R.string.publish_discard_title)) },
+            text = { Text(stringResource(R.string.publish_discard_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    showDiscardDialog = false
+                    onBack()
+                }) { Text(stringResource(R.string.publish_discard_confirm)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDiscardDialog = false }) {
+                    Text(stringResource(R.string.publish_discard_keep))
+                }
+            },
+        )
+    }
 }
 
-/** The scrolling form and, below it and always visible, the main button. */
+/** C2: the scrolling form and, below it and always visible, "Revisar publicación". */
 @Composable
-private fun FormWithButton(
+private fun FormStep(
     state: PublishTripUiState,
     campuses: List<Campus>,
     onAction: (PublishTripAction) -> Unit,
@@ -146,16 +228,121 @@ private fun FormWithButton(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceL),
+                .padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceS),
         )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         PrimaryButton(
-            text = stringResource(R.string.publish_submit),
-            onClick = { onAction(PublishTripAction.Submit) },
-            isLoading = state.isSubmitting,
+            text = stringResource(R.string.publish_review),
+            onClick = { onAction(PublishTripAction.Review) },
             modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceM),
         )
     }
 }
+
+/** C3: the card of the feed, the summary and the notice of privacy, then "Publicar viaje". */
+@Composable
+private fun ReviewStep(
+    state: PublishTripUiState,
+    preview: PublishPreview,
+    onAction: (PublishTripAction) -> Unit,
+) {
+    val trip = preview.trip
+    Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(Dimens.SpaceL),
+            modifier = Modifier
+                .weight(1f)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceS),
+        ) {
+            Text(
+                text = stringResource(R.string.publish_review_heading),
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.semantics { heading() },
+            )
+            TripCard(trip = trip, onClick = {}, campusName = preview.campusName, showDate = false)
+            SummaryCard(trip = trip, vehicle = preview.vehicle)
+            InlineFeedbackBanner(
+                message = stringResource(R.string.publish_review_privacy),
+                isError = false,
+                iconRes = R.drawable.ic_lock,
+            )
+        }
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        Column(
+            modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceM),
+            verticalArrangement = Arrangement.spacedBy(Dimens.SpaceXs),
+        ) {
+            PrimaryButton(
+                text = stringResource(R.string.publish_submit),
+                onClick = { onAction(PublishTripAction.Publish) },
+                isLoading = state.isSubmitting,
+            )
+            TextButton(
+                onClick = { onAction(PublishTripAction.EditData) },
+                enabled = !state.isSubmitting,
+                modifier = Modifier.fillMaxWidth().heightIn(min = Dimens.MinTouchTarget),
+            ) {
+                Text(stringResource(R.string.publish_edit_data), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+    }
+}
+
+/** The card with the date and the vehicle of the driver; the plate is shown because it is the own one. */
+@Composable
+private fun SummaryCard(trip: Trip, vehicle: Vehicle?) {
+    val schedule = trip.schedule
+    val day = schedule.departureDate.format(WeekdayFormatter).replaceFirstChar { it.uppercase() }
+    val arrival = schedule.estimatedArrivalTime
+    val minutes = schedule.estimatedMinutes()
+    val dateText = when {
+        arrival == null -> stringResource(R.string.publish_review_date_value_no_arrival, day)
+        minutes == null -> stringResource(R.string.publish_review_date_value, day, arrival.formatHm())
+        else -> stringResource(R.string.publish_review_date_value_duration, day, arrival.formatHm(), minutes)
+    }
+    InfoCard {
+        Column(modifier = Modifier.padding(Dimens.SpaceL), verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
+            SummaryRow(R.drawable.ic_calendar, stringResource(R.string.publish_review_date), dateText)
+            if (vehicle != null) {
+                SummaryRow(
+                    R.drawable.ic_car,
+                    stringResource(R.string.publish_review_vehicle),
+                    stringResource(
+                        R.string.publish_review_vehicle_value,
+                        "${vehicle.brand} ${vehicle.model}",
+                        vehicle.color,
+                        formatPlate(vehicle.plate),
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun SummaryRow(iconRes: Int, label: String, value: String) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.Top) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(20.dp),
+        )
+        Column {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(text = value, style = MaterialTheme.typography.titleSmall)
+        }
+    }
+}
+
+private val WeekdayFormatter: DateTimeFormatter = DateTimeFormatter.ofPattern("EEEE d/MM", SpanishArgentina)
+
+private fun LocalTime.formatHm(): String = format(DateTimeFormatter.ofPattern("HH:mm"))
 
 private val previewCampuses = listOf(
     Campus(CampusCode("MONSERRAT"), "Sede Monserrat", listOf("Salida Lima 717", "Av. Independencia 1000")),
@@ -164,6 +351,7 @@ private val previewCampuses = listOf(
 
 private val previewForm = PublishTripForm(
     campus = CampusCode("MONSERRAT"),
+    direction = Direction.VUELTA,
     meetingPoint = "Salida Lima 717",
     neighborhood = "Ramos Mejía",
     reference = "Estación de tren",
@@ -173,18 +361,37 @@ private val previewForm = PublishTripForm(
     contribution = "3500",
 )
 
+private val previewVehicle = Vehicle("Fiat", "Cronos", "Blanco", "AE456FG")
+
+private fun previewTrip() = Trip(
+    id = TripId("preview"),
+    driver = Participant(UserId("me"), "Nicolás B.", 4.9, null),
+    campus = CampusCode("MONSERRAT"),
+    route = TripRoute(Direction.VUELTA, "Salida Lima 717", "Ramos Mejía", "Estación de tren"),
+    schedule = TripSchedule(LocalDate.now().plusDays(1), LocalTime.of(22, 15), LocalTime.of(23, 0)),
+    totalSeats = 3,
+    availableSeats = 3,
+    contributionPerSeat = 3500,
+    vehicle = TripVehicle("Cronos", "Blanco", null),
+    status = TripStatus.ABIERTO,
+    updatedAt = Instant.EPOCH,
+)
+
 private fun previewState(
     form: PublishTripForm = previewForm,
     campuses: ContentState<List<Campus>> = ContentState.Success(previewCampuses),
     errors: Map<PublishField, Int> = emptyMap(),
     isSubmitting: Boolean = false,
     isOffline: Boolean = false,
+    step: PublishStep = PublishStep.FORM,
 ) = PublishTripUiState(
     campuses = campuses,
     form = form,
     errors = errors,
     isSubmitting = isSubmitting,
     isOffline = isOffline,
+    step = step,
+    preview = if (step == PublishStep.REVIEW) PublishPreview(previewTrip(), "Sede Monserrat", previewVehicle) else null,
 )
 
 @Preview(showBackground = true, name = "Cargando sedes")
@@ -207,13 +414,13 @@ private fun PublishTripScreenEmptyFormPreview() {
     }
 }
 
-@Preview(showBackground = true, name = "Formulario completo")
+@Preview(showBackground = true, name = "C2 Formulario completo")
 @Composable
 private fun PublishTripScreenFilledPreview() {
     UniRideTheme { PublishTripScreen(state = previewState(), onAction = {}, onBack = {}) }
 }
 
-@Preview(showBackground = true, name = "Con errores")
+@Preview(showBackground = true, name = "C2a Con errores")
 @Composable
 private fun PublishTripScreenErrorsPreview() {
     UniRideTheme {
@@ -234,11 +441,21 @@ private fun PublishTripScreenErrorsPreview() {
     }
 }
 
-@Preview(showBackground = true, name = "Publicando")
+@Preview(showBackground = true, name = "C3 Revisar publicación")
+@Composable
+private fun PublishTripScreenReviewPreview() {
+    UniRideTheme { PublishTripScreen(state = previewState(step = PublishStep.REVIEW), onAction = {}, onBack = {}) }
+}
+
+@Preview(showBackground = true, name = "C3 Publicando")
 @Composable
 private fun PublishTripScreenSubmittingPreview() {
     UniRideTheme {
-        PublishTripScreen(state = previewState(isSubmitting = true), onAction = {}, onBack = {})
+        PublishTripScreen(
+            state = previewState(step = PublishStep.REVIEW, isSubmitting = true),
+            onAction = {},
+            onBack = {},
+        )
     }
 }
 

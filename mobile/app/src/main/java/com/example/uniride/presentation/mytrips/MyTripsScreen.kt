@@ -59,6 +59,7 @@ import com.example.uniride.presentation.common.OfflineBanner
 import com.example.uniride.presentation.common.PendingSyncChip
 import com.example.uniride.presentation.common.PreviewData
 import com.example.uniride.presentation.common.ReservationStatusChip
+import com.example.uniride.presentation.common.SecondaryButton
 import com.example.uniride.presentation.common.StatusChip
 import com.example.uniride.presentation.common.tone
 import com.example.uniride.presentation.common.TripStatusChip
@@ -76,6 +77,7 @@ fun MyTripsRoute(
     appMode: AppMode,
     onOpenMyTrip: (tripId: String) -> Unit,
     onOpenDriverPanel: (tripId: String) -> Unit,
+    onPublishTrip: () -> Unit,
     modifier: Modifier = Modifier,
     viewModel: MyTripsViewModel = hiltViewModel(),
 ) {
@@ -90,6 +92,7 @@ fun MyTripsRoute(
             when (effect) {
                 is MyTripsEffect.NavigateToMyTrip -> onOpenMyTrip(effect.tripId)
                 is MyTripsEffect.NavigateToDriverPanel -> onOpenDriverPanel(effect.tripId)
+                MyTripsEffect.NavigateToPublish -> onPublishTrip()
                 is MyTripsEffect.ShowMessage -> {
                     val message = resources.getString(effect.messageRes)
                     if (appSnackbar != null) appSnackbar.show(message) else snackbarHostState.showSnackbar(message)
@@ -147,7 +150,12 @@ fun MyTripsScreen(
                 ContentStateHost(
                     state = state.content,
                     onRetry = { onAction(MyTripsAction.Refresh) },
-                    empty = { MyTripsEmptyState(state.mode, state.selectedTab) },
+                    empty = {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            MyTripsEmptyState(state.mode, state.selectedTab)
+                            if (state.showsPublishAction) PublishAnotherButton(onAction)
+                        }
+                    },
                 ) { entries ->
                     LazyColumn(
                         modifier = Modifier.fillMaxSize(),
@@ -161,11 +169,25 @@ fun MyTripsScreen(
                                 onClick = { onAction(MyTripsAction.OpenTrip(entry.trip.id.value)) },
                             )
                         }
+                        if (state.showsPublishAction) {
+                            item(key = "publish-another") { PublishAnotherButton(onAction) }
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/** End of Próximos in driver mode (C9): the way to publish another trip. */
+@Composable
+private fun PublishAnotherButton(onAction: (MyTripsAction) -> Unit) {
+    SecondaryButton(
+        text = stringResource(R.string.driver_publish_another),
+        onClick = { onAction(MyTripsAction.PublishTrip) },
+        iconRes = R.drawable.ic_plus,
+        modifier = Modifier.padding(horizontal = Dimens.ScreenPadding, vertical = Dimens.SpaceS),
+    )
 }
 
 @Composable

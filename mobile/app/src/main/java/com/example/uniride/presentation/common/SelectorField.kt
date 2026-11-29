@@ -1,5 +1,6 @@
 package com.example.uniride.presentation.common
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,6 +56,7 @@ fun <T> SelectorField(
     supportingText: String? = null,
     placeholder: String? = null,
     enabled: Boolean = true,
+    @DrawableRes leadingIconRes: Int? = null,
 ) {
     var expanded by remember { mutableStateOf(false) }
     val selectedText = when {
@@ -80,6 +82,7 @@ fun <T> SelectorField(
                 isFocused = expanded,
                 isError = error != null,
                 enabled = enabled,
+                leadingIconRes = leadingIconRes,
                 trailing = {
                     Icon(
                         painter = painterResource(R.drawable.ic_chevron_down),

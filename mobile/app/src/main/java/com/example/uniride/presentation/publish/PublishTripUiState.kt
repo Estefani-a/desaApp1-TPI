@@ -4,17 +4,30 @@ import androidx.annotation.StringRes
 import com.example.uniride.domain.model.Campus
 import com.example.uniride.domain.model.CampusCode
 import com.example.uniride.domain.model.Direction
+import com.example.uniride.domain.model.Trip
+import com.example.uniride.domain.model.Vehicle
 import com.example.uniride.presentation.common.ContentState
 import java.time.LocalDate
 import java.time.LocalTime
 
 /** The fields of the form C2 that can show an error. */
-enum class PublishField { CAMPUS, MEETING_POINT, NEIGHBORHOOD, DEPARTURE, SEATS, CONTRIBUTION }
+enum class PublishField { CAMPUS, MEETING_POINT, NEIGHBORHOOD, DEPARTURE, ARRIVAL, SEATS, CONTRIBUTION }
+
+/** The two steps of the flow, in one destination: C2 (the form) and C3 (review and publish). */
+enum class PublishStep { FORM, REVIEW }
+
+/** What C3 shows: the card as the passengers will see it and the driver's own vehicle. */
+data class PublishPreview(
+    val trip: Trip,
+    val campusName: String?,
+    /** `null` if the profile has no vehicle: publishing then fails with a message. */
+    val vehicle: Vehicle?,
+)
 
 /** What the driver has typed or chosen so far. */
 data class PublishTripForm(
     val campus: CampusCode? = null,
-    val direction: Direction = Direction.IDA,
+    val direction: Direction = Direction.VUELTA,
     val meetingPoint: String? = null,
     val neighborhood: String = "",
     val reference: String = "",
@@ -28,10 +41,18 @@ data class PublishTripForm(
     companion object {
         const val DEFAULT_SEATS = 3
         const val MAX_CONTRIBUTION_DIGITS = 6
+
+        /** The estimated arrival is at most this long after the departure (it may cross midnight). */
+        const val MAX_TRIP_HOURS = 4L
     }
+
+    /** Whether the driver loaded anything, to confirm before closing the form (C2 note). */
+    val hasData: Boolean
+        get() = campus != null || neighborhood.isNotBlank() || reference.isNotBlank() ||
+            departureTime != null || arrivalTime != null || contribution.isNotEmpty()
 }
 
-/** State of C2 Publicar un viaje (RF02). */
+/** State of C2 Publicar viaje and C3 Revisar publicación (RF02). */
 data class PublishTripUiState(
     /** The campuses of the selector; without them the form cannot be filled. */
     val campuses: ContentState<List<Campus>> = ContentState.Loading,
@@ -40,6 +61,11 @@ data class PublishTripUiState(
     val errors: Map<PublishField, Int> = emptyMap(),
     val isSubmitting: Boolean = false,
     val isOffline: Boolean = false,
+    val step: PublishStep = PublishStep.FORM,
+    /** Only in [PublishStep.REVIEW]. */
+    val preview: PublishPreview? = null,
+    /** Goes up each time "Revisar publicación" finds errors: the form scrolls to the first one. */
+    val scrollToErrorRequest: Int = 0,
 ) {
     /** Meeting points of the chosen campus; empty until a campus is chosen. */
     val meetingPoints: List<String>
@@ -65,7 +91,15 @@ sealed interface PublishTripAction {
 
     /** The user left [field]: from now on its error is shown. */
     data class FieldLeft(val field: PublishField) : PublishTripAction
-    data object Submit : PublishTripAction
+
+    /** "Revisar publicación" (C2): checks the form and, if it is valid, goes to C3. */
+    data object Review : PublishTripAction
+
+    /** "Publicar viaje" (C3): saves the trip on the phone and schedules the sync. */
+    data object Publish : PublishTripAction
+
+    /** "Editar datos" or back (C3): returns to C2 with everything that was typed. */
+    data object EditData : PublishTripAction
     data object RetryCampuses : PublishTripAction
 }
 

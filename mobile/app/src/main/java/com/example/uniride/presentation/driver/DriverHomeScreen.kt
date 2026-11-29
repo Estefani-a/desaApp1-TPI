@@ -70,6 +70,7 @@ import com.example.uniride.presentation.common.LocalAppSnackbar
 import com.example.uniride.presentation.common.OfflineBanner
 import com.example.uniride.presentation.common.PreviewData
 import com.example.uniride.presentation.common.PrimaryButton
+import com.example.uniride.presentation.common.SecondaryButton
 import com.example.uniride.presentation.common.TripCard
 import com.example.uniride.presentation.common.dateLabel
 import com.example.uniride.presentation.common.formatTime
@@ -274,6 +275,15 @@ private fun LazyListScope.tripItems(
                 onClick = { onAction(DriverHomeAction.OpenTrip(trip.id.value)) },
             )
         }
+    }
+    // Once there is a trip, the way to publish another one is here (C1 only has it while empty)
+    item(key = "publish-another") {
+        SecondaryButton(
+            text = stringResource(R.string.driver_publish_another),
+            onClick = { onAction(DriverHomeAction.PublishTrip) },
+            iconRes = R.drawable.ic_plus,
+            modifier = Modifier.padding(top = Dimens.SpaceS),
+        )
     }
 }
 

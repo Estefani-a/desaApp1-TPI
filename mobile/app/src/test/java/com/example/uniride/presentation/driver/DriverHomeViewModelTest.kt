@@ -110,6 +110,17 @@ class DriverHomeViewModelTest {
     }
 
     @Test
+    fun `con un viaje publicado publicar otro abre la pantalla de publicar`() = runTest(mainDispatcherRule.testDispatcher) {
+        givenSavedTrips(tonight)
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.onAction(DriverHomeAction.PublishTrip)
+            assertEquals(DriverHomeEffect.NavigateToPublish, awaitItem())
+        }
+    }
+
+    @Test
     fun `un viaje publicado sin conexion aparece enseguida como pendiente y no bloquea la pantalla`() =
         runTest(mainDispatcherRule.testDispatcher) {
             network.setOnline(false)

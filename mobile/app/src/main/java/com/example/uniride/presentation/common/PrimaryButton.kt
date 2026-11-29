@@ -1,8 +1,10 @@
 package com.example.uniride.presentation.common
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -10,12 +12,15 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.uniride.presentation.theme.ButtonShape
@@ -58,6 +63,7 @@ fun SecondaryButton(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     isLoading: Boolean = false,
+    @DrawableRes iconRes: Int? = null,
 ) {
     OutlinedButton(
         onClick = onClick,
@@ -72,18 +78,24 @@ fun SecondaryButton(
             .fillMaxWidth()
             .heightIn(min = Dimens.ControlHeight),
     ) {
-        ButtonContent(text = text, isLoading = isLoading)
+        ButtonContent(text = text, isLoading = isLoading, iconRes = iconRes)
     }
 }
 
 @Composable
-private fun ButtonContent(text: String, isLoading: Boolean) {
+private fun ButtonContent(text: String, isLoading: Boolean, @DrawableRes iconRes: Int? = null) {
     if (isLoading) {
         CircularProgressIndicator(
             modifier = Modifier.size(Dimens.IconMedium),
             color = LocalContentColor.current,
             strokeWidth = 2.dp,
         )
+    } else if (iconRes != null) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // The text already says the action: the icon is decorative
+            Icon(painter = painterResource(iconRes), contentDescription = null, modifier = Modifier.size(Dimens.IconMedium))
+            Text(text = text, style = MaterialTheme.typography.labelLarge)
+        }
     } else {
         Text(text = text, style = MaterialTheme.typography.labelLarge)
     }

@@ -86,6 +86,7 @@ class MyTripsViewModel @Inject constructor(
             is MyTripsAction.ModeChanged -> mode.value = action.mode
             is MyTripsAction.SelectTab -> selectedTab.value = action.tab
             MyTripsAction.Refresh -> refresh()
+            MyTripsAction.PublishTrip -> send(MyTripsEffect.NavigateToPublish)
             is MyTripsAction.OpenTrip -> send(
                 if (mode.value == AppMode.PASAJERO) {
                     MyTripsEffect.NavigateToMyTrip(action.tripId)

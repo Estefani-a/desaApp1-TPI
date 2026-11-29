@@ -5,6 +5,7 @@ import androidx.navigation.NavController
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.compose.composable
 import com.example.uniride.domain.model.AppMode
+import com.example.uniride.presentation.publish.PublishTripRoute
 import com.example.uniride.presentation.reservations.DriverPanelRoute
 import com.example.uniride.presentation.reservations.MyTripRoute
 import kotlinx.serialization.Serializable
@@ -21,10 +22,16 @@ typealias MyTripsContent = @Composable (
     appMode: AppMode,
     onOpenMyTrip: (tripId: String) -> Unit,
     onOpenDriverPanel: (tripId: String) -> Unit,
+    onPublishTrip: () -> Unit,
 ) -> Unit
 
-val DefaultMyTripsContent: MyTripsContent = { appMode, onOpenMyTrip, onOpenDriverPanel ->
-    MyTripsRoute(appMode = appMode, onOpenMyTrip = onOpenMyTrip, onOpenDriverPanel = onOpenDriverPanel)
+val DefaultMyTripsContent: MyTripsContent = { appMode, onOpenMyTrip, onOpenDriverPanel, onPublishTrip ->
+    MyTripsRoute(
+        appMode = appMode,
+        onOpenMyTrip = onOpenMyTrip,
+        onOpenDriverPanel = onOpenDriverPanel,
+        onPublishTrip = onPublishTrip,
+    )
 }
 
 fun NavGraphBuilder.myTripsGraph(
@@ -37,6 +44,7 @@ fun NavGraphBuilder.myTripsGraph(
             appMode(),
             { tripId -> navController.navigate(MyTripRoute(tripId)) },
             { tripId -> navController.navigate(DriverPanelRoute(tripId)) },
+            { navController.navigate(PublishTripRoute) },
         )
     }
 }

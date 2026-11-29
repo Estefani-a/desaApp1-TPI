@@ -29,6 +29,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -112,6 +113,25 @@ class MyTripsViewModelTest {
             viewModel.onAction(MyTripsAction.OpenTrip("trip-1"))
             assertEquals(MyTripsEffect.NavigateToDriverPanel("trip-1"), awaitItem())
         }
+    }
+
+    @Test
+    fun `publicar otro viaje abre la pantalla de publicar`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.onAction(MyTripsAction.PublishTrip)
+            assertEquals(MyTripsEffect.NavigateToPublish, awaitItem())
+        }
+    }
+
+    @Test
+    fun `el boton de publicar otro viaje es solo del conductor en proximos`() = runTest(mainDispatcherRule.testDispatcher) {
+        val upcomingDriver = MyTripsUiState(mode = AppMode.CONDUCTOR, selectedTab = MyTripsTab.UPCOMING)
+
+        assertTrue(upcomingDriver.showsPublishAction)
+        assertFalse(upcomingDriver.copy(selectedTab = MyTripsTab.HISTORY).showsPublishAction)
+        assertFalse(upcomingDriver.copy(mode = AppMode.PASAJERO).showsPublishAction)
     }
 
     @Test
