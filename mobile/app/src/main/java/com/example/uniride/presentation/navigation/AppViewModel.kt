@@ -2,11 +2,14 @@ package com.example.uniride.presentation.navigation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.uniride.core.result.AppResult
 import com.example.uniride.domain.model.AppMode
 import com.example.uniride.domain.usecase.auth.ObserveIsLoggedInUseCase
+import com.example.uniride.domain.usecase.mode.CurrentAppMode
 import com.example.uniride.domain.usecase.mode.ObserveCurrentAppModeUseCase
 import com.example.uniride.domain.usecase.mode.SetAppModeUseCase
 import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
+import com.example.uniride.domain.usecase.profile.RefreshProfileUseCase
 import com.example.uniride.presentation.common.AppMessages
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
@@ -31,7 +34,8 @@ import kotlinx.coroutines.launch
 class AppViewModel @Inject constructor(
     private val observeIsLoggedIn: ObserveIsLoggedInUseCase,
     observeCurrentUser: ObserveCurrentUserUseCase,
-    observeCurrentAppMode: ObserveCurrentAppModeUseCase,
+    private val observeCurrentAppMode: ObserveCurrentAppModeUseCase,
+    private val refreshProfile: RefreshProfileUseCase,
     private val setAppMode: SetAppModeUseCase,
     appMessages: AppMessages,
 ) : ViewModel() {
@@ -44,22 +48,37 @@ class AppViewModel @Inject constructor(
 
     private val pendingPush = MutableStateFlow<PushDestination?>(null)
 
+    /** The last mode the shell knew while there was a session: a passing `null` does not take it away. */
+    private var lastKnownMode: CurrentAppMode? = null
+
+    /** The profile could not be brought: the shell stops waiting and starts as a passenger. */
+    private val profileUnavailable = MutableStateFlow(false)
+
+    private var isRefreshingProfile = false
+
     val uiState: StateFlow<AppUiState> = combine(
         observeIsLoggedIn(),
         observeCurrentUser(),
         observeCurrentAppMode(),
         pendingPush,
-    ) { isLoggedIn, user, currentMode, push ->
+        profileUnavailable,
+    ) { isLoggedIn, user, currentMode, push, unavailable ->
+        if (!isLoggedIn) lastKnownMode = null
+        if (currentMode != null) lastKnownMode = currentMode
+        // Room may emit `null` for a moment while the profile is replaced: the last mode stays
+        val mode = currentMode ?: lastKnownMode
         AppUiState(
-            // With a session but without knowing the mode yet (no profile on the phone) the shell
-            // keeps waiting, instead of starting in a mode that may be the wrong one
+            // LOADING only until the mode is known the first time: with a session but without a
+            // profile on the phone the shell waits for it (see [loadMissingProfile]) instead of
+            // starting in a mode that may be the wrong one, and gives up if it cannot be brought
             session = when {
                 !isLoggedIn -> SessionStatus.LOGGED_OUT
-                currentMode == null -> SessionStatus.LOADING
+                mode == null && !unavailable -> SessionStatus.LOADING
                 else -> SessionStatus.LOGGED_IN
             },
-            appMode = currentMode?.mode ?: AppMode.PASAJERO,
-            availableModes = currentMode?.availableModes ?: AppMode.entries.toSet(),
+            appMode = mode?.mode ?: AppMode.PASAJERO,
+            availableModes = mode?.availableModes
+                ?: if (unavailable) setOf(AppMode.PASAJERO) else AppMode.entries.toSet(),
             userName = user?.profile?.fullName,
             pendingPush = push,
         )
@@ -67,6 +86,31 @@ class AppViewModel @Inject constructor(
 
     init {
         notifyWhenSessionEnds()
+        loadMissingProfile()
+    }
+
+    /**
+     * A session without a profile on the phone and without a mode chosen: the profile is asked for
+     * once. If it cannot be brought, the shell goes on as a passenger instead of waiting forever.
+     */
+    private fun loadMissingProfile() {
+        viewModelScope.launch {
+            combine(observeIsLoggedIn(), observeCurrentAppMode()) { loggedIn, mode -> loggedIn to mode }
+                .distinctUntilChanged()
+                .collect { (loggedIn, mode) ->
+                    when {
+                        !loggedIn || mode != null -> profileUnavailable.value = false
+                        lastKnownMode == null && !isRefreshingProfile -> {
+                            isRefreshingProfile = true
+                            try {
+                                if (refreshProfile() is AppResult.Failure) profileUnavailable.value = true
+                            } finally {
+                                isRefreshingProfile = false
+                            }
+                        }
+                    }
+                }
+        }
     }
 
     fun onAction(action: AppAction) {

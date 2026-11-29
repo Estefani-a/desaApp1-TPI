@@ -40,8 +40,7 @@ class ProfileRepositoryImpl @Inject constructor(
 
     override suspend fun refresh(): AppResult<Unit> = safeApiCall {
         val user = remote.getProfile().toDomain()
-        userDao.clear()
-        userDao.upsert(user.toEntity())
+        userDao.replace(user.toEntity())
     }.onFailure { error ->
         if (error == DataError.UNAUTHORIZED) {
             tokenStore.notifyUnauthorized()
@@ -50,8 +49,7 @@ class ProfileRepositoryImpl @Inject constructor(
 
     override suspend fun update(profile: Profile): AppResult<User> = safeApiCall {
         val user = remote.updateProfile(profile.toUpdateProfileRequest()).toDomain()
-        userDao.clear()
-        userDao.upsert(user.toEntity())
+        userDao.replace(user.toEntity())
         user
     }.onFailure { error ->
         if (error == DataError.UNAUTHORIZED) {

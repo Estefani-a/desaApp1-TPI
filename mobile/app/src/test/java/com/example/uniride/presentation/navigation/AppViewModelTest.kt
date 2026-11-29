@@ -2,6 +2,8 @@ package com.example.uniride.presentation.navigation
 
 import app.cash.turbine.test
 import com.example.uniride.R
+import com.example.uniride.core.result.AppResult
+import com.example.uniride.core.result.DataError
 import com.example.uniride.data.datastore.AppModeDataStore
 import com.example.uniride.domain.model.AppMode
 import com.example.uniride.domain.model.PreferredMode
@@ -14,6 +16,7 @@ import com.example.uniride.domain.usecase.auth.ObserveIsLoggedInUseCase
 import com.example.uniride.domain.usecase.mode.ObserveCurrentAppModeUseCase
 import com.example.uniride.domain.usecase.mode.SetAppModeUseCase
 import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
+import com.example.uniride.domain.usecase.profile.RefreshProfileUseCase
 import com.example.uniride.fake.FakeProfileRepository
 import com.example.uniride.fake.FakeSessionRepository
 import com.example.uniride.fake.InMemoryPreferencesDataStore
@@ -57,6 +60,7 @@ class AppViewModelTest {
             observeIsLoggedIn = ObserveIsLoggedInUseCase(session),
             observeCurrentUser = ObserveCurrentUserUseCase(profiles),
             observeCurrentAppMode = ObserveCurrentAppModeUseCase(appModes, profiles),
+            refreshProfile = RefreshProfileUseCase(profiles),
             setAppMode = SetAppModeUseCase(appModes),
             appMessages = appMessages,
         )
@@ -85,6 +89,42 @@ class AppViewModelTest {
 
             assertEquals(SessionStatus.LOADING, viewModel().uiState.value.session)
         }
+
+    @Test
+    fun `con sesion sin perfil el shell pide el perfil una vez`() = runTest(mainDispatcherRule.testDispatcher) {
+        session.login(EMAIL, PASSWORD)
+
+        viewModel()
+
+        assertEquals(1, profiles.refreshCalls)
+    }
+
+    @Test
+    fun `si el perfil no se puede traer el shell sigue como pasajero y no queda en el splash`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            session.login(EMAIL, PASSWORD)
+            profiles.refreshResult = AppResult.Failure(DataError.NO_CONNECTION)
+
+            val state = viewModel().uiState.value
+
+            assertEquals(SessionStatus.LOGGED_IN, state.session)
+            assertEquals(AppMode.PASAJERO, state.appMode)
+            assertEquals(setOf(AppMode.PASAJERO), state.availableModes)
+        }
+
+    @Test
+    fun `un null pasajero del perfil no devuelve al splash ni cambia el modo`() = runTest(mainDispatcherRule.testDispatcher) {
+        session.login(EMAIL, PASSWORD)
+        profiles.currentUser.value = user(PreferredMode.CONDUCTOR, withVehicle = true)
+        val viewModel = viewModel()
+        assertEquals(AppMode.CONDUCTOR, viewModel.uiState.value.appMode)
+
+        profiles.currentUser.value = null
+
+        assertEquals(SessionStatus.LOGGED_IN, viewModel.uiState.value.session)
+        assertEquals(AppMode.CONDUCTOR, viewModel.uiState.value.appMode)
+        assertEquals(0, profiles.refreshCalls)
+    }
 
     @Test
     fun `con sesion y un modo elegido no espera al perfil`() = runTest(mainDispatcherRule.testDispatcher) {

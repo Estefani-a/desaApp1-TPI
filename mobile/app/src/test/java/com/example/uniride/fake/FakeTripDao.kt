@@ -96,6 +96,11 @@ class FakeUserDao(initial: UserEntity? = null) : UserDao {
     override suspend fun clear() {
         user.value = null
     }
+
+    /** Atomic like the transaction of Room: observers never see the user missing in between. */
+    override suspend fun replace(user: UserEntity) {
+        this.user.value = user
+    }
 }
 
 /** Counts how many times a sync was requested. */
