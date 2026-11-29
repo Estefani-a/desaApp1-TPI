@@ -8,12 +8,12 @@ import com.example.uniride.domain.model.Vehicle
 import com.example.uniride.domain.validation.ProfileValidationError
 import com.example.uniride.fake.FakeProfileRepository
 import com.example.uniride.fake.sampleUser
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 
 class ProfileUseCasesTest {
 
@@ -84,5 +84,55 @@ class ProfileUseCasesTest {
         val valid = Profile("Lucía Fernández", "Ingeniería", "+5491155550001", PreferredMode.PASAJERO, null)
 
         assertEquals(UpdateProfileResult.Failed(DataError.SERVER), useCase(valid))
+    }
+
+    private val savedVehicle = Vehicle("Fiat", "Cronos", "Rojo", "AE456FG")
+
+    private fun savedAs(mode: PreferredMode, vehicle: Vehicle?) =
+        sampleUser().let { it.copy(profile = it.profile.copy(preferredMode = mode, vehicle = vehicle)) }
+
+    private fun passengerWith(vehicle: Vehicle?) =
+        Profile("Lucía Fernández", "Ingeniería", "+5491155550001", PreferredMode.PASAJERO, vehicle)
+
+    @Test
+    fun `un pasajero con el vehiculo a medio cargar conserva el vehiculo guardado`() = runTest {
+        val repo = FakeProfileRepository(initialUser = savedAs(PreferredMode.AMBOS, savedVehicle))
+
+        val result = UpdateProfileUseCase(repo)(passengerWith(savedVehicle.copy(brand = "")))
+
+        assertTrue(result is UpdateProfileResult.Updated)
+        assertEquals(savedVehicle, repo.lastUpdatedProfile?.vehicle)
+        assertEquals(PreferredMode.PASAJERO, repo.lastUpdatedProfile?.preferredMode)
+    }
+
+    @Test
+    fun `un pasajero sin vehiculo guardado y con el vehiculo a medio cargar guarda sin vehiculo`() = runTest {
+        val repo = FakeProfileRepository(initialUser = savedAs(PreferredMode.PASAJERO, null))
+
+        val result = UpdateProfileUseCase(repo)(passengerWith(savedVehicle.copy(plate = "")))
+
+        assertTrue(result is UpdateProfileResult.Updated)
+        assertNull(repo.lastUpdatedProfile?.vehicle)
+    }
+
+    @Test
+    fun `un pasajero con el vehiculo completo lo guarda como vino`() = runTest {
+        val repo = FakeProfileRepository(initialUser = savedAs(PreferredMode.AMBOS, savedVehicle))
+        val edited = savedVehicle.copy(color = "Azul")
+
+        UpdateProfileUseCase(repo)(passengerWith(edited))
+
+        assertEquals(edited, repo.lastUpdatedProfile?.vehicle)
+    }
+
+    @Test
+    fun `un conductor con el vehiculo a medio cargar recibe el error del vehiculo`() = runTest {
+        val repo = FakeProfileRepository(initialUser = savedAs(PreferredMode.CONDUCTOR, savedVehicle))
+        val halfTyped = passengerWith(savedVehicle.copy(brand = "")).copy(preferredMode = PreferredMode.CONDUCTOR)
+
+        val result = UpdateProfileUseCase(repo)(halfTyped)
+
+        assertEquals(UpdateProfileResult.Invalid(setOf(ProfileValidationError.VEHICLE_BRAND_BLANK)), result)
+        assertNull(repo.lastUpdatedProfile)
     }
 }

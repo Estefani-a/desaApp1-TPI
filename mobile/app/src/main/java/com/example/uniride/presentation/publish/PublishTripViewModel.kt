@@ -30,7 +30,6 @@ import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
-import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -246,30 +245,14 @@ class PublishTripViewModel @Inject constructor(
         if (!hasDeparture) errors[PublishField.DEPARTURE] = R.string.publish_error_departure_missing
         if (form.contribution.isEmpty()) errors[PublishField.CONTRIBUTION] = R.string.publish_error_contribution
 
-        if (hasDeparture && isArrivalWrong(form.departureTime!!, form.arrivalTime)) {
-            errors[PublishField.ARRIVAL] = R.string.publish_error_arrival
-        }
-
         val campus = campuses.firstOrNull { it.code == form.campus }
         TripDraftRule.evaluate(draftOf(form), campus, LocalDateTime.now(clock)).forEach { error ->
-            // Without a departure, "not in the future" would be about the placeholder
-            if (hasDeparture || error.field != PublishField.DEPARTURE) {
+            // Without a departure, "not in the future" and the arrival would be about the placeholder
+            if (hasDeparture || (error.field != PublishField.DEPARTURE && error.field != PublishField.ARRIVAL)) {
                 errors.putIfAbsent(error.field, error.messageRes)
             }
         }
         return errors
-    }
-
-    /**
-     * The arrival is wrong if the trip lasts 0 or more than [PublishTripForm.MAX_TRIP_HOURS]. A
-     * negative difference is a trip that crosses midnight, so a day is added: 23:00 to 01:00 is 2 h,
-     * 23:00 to 22:00 is 23 h. Without an arrival there is nothing to check (it is optional).
-     */
-    private fun isArrivalWrong(departure: LocalTime, arrival: LocalTime?): Boolean {
-        if (arrival == null) return false
-        var duration = Duration.between(departure, arrival)
-        if (duration.isNegative) duration = duration.plusDays(1)
-        return duration.isZero || duration > Duration.ofHours(PublishTripForm.MAX_TRIP_HOURS)
     }
 
     /** The draft to check; a missing date or time takes a placeholder that [fieldErrors] ignores. */

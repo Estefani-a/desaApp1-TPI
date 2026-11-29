@@ -42,9 +42,6 @@ data class PublishTripForm(
     companion object {
         const val DEFAULT_SEATS = 3
         const val MAX_CONTRIBUTION_DIGITS = 6
-
-        /** The estimated arrival is at most this long after the departure (it may cross midnight). */
-        const val MAX_TRIP_HOURS = 4L
     }
 
     /** Whether the driver loaded anything, to confirm before closing the form (C2 note). */

@@ -3,19 +3,15 @@ package com.example.uniride.presentation.profile
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.uniride.domain.model.PreferredMode
-import com.example.uniride.domain.model.Profile
-import com.example.uniride.domain.model.Vehicle
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
 import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
 import com.example.uniride.domain.usecase.profile.UpdateProfileResult
 import com.example.uniride.domain.usecase.profile.UpdateProfileUseCase
-import com.example.uniride.domain.validation.ProfileValidationError
-import com.example.uniride.domain.validation.ProfileValidationResult
-import com.example.uniride.domain.validation.ProfileValidator
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.ProfileForm
 import com.example.uniride.presentation.common.messageRes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,7 +22,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * D2 Editar perfil y vehículo ViewModel (RF01). The form starts from the user cached in Room and
@@ -45,9 +40,6 @@ class EditProfileViewModel @Inject constructor(
 
     private val _effects = Channel<EditProfileEffect>(Channel.BUFFERED)
     val effects: Flow<EditProfileEffect> = _effects.receiveAsFlow()
-
-    /** Vehicle the profile had when D2 opened: what a passenger keeps if the one typed is incomplete. */
-    private var originalVehicle: Vehicle? = null
 
     private val formState = MutableStateFlow(EditProfileUiState())
 
@@ -71,7 +63,6 @@ class EditProfileViewModel @Inject constructor(
                     if (state.content is ContentState.Success) {
                         state
                     } else {
-                        originalVehicle = user.profile.vehicle
                         state.copy(
                             content = ContentState.Success(
                                 EditProfileData(email = user.email, form = ProfileForm.fromProfile(user.profile)),
@@ -129,7 +120,7 @@ class EditProfileViewModel @Inject constructor(
             )
         }
         viewModelScope.launch {
-            when (val result = updateProfileUseCase(data.form.toProfile().withPassengerVehicle(originalVehicle))) {
+            when (val result = updateProfileUseCase(data.form.toProfile())) {
                 is UpdateProfileResult.Updated -> {
                     formState.update { it.copy(isSaving = false) }
                     _effects.send(EditProfileEffect.Saved)
@@ -159,22 +150,4 @@ class EditProfileViewModel @Inject constructor(
 internal fun ProfileForm.withEditVehicle(): ProfileForm {
     val hasVehicle = preferredMode == PreferredMode.CONDUCTOR || hasAnyVehicleField()
     return if (hasVehicle == this.hasVehicle) this else withHasVehicle(hasVehicle)
-}
-
-/**
- * A passenger does not see the vehicle block, so errors in it could not be shown: if the vehicle
- * typed is not valid, the one the profile already had is kept (or none). With any other mode the
- * vehicle is left as typed and the validator reports its fields on screen.
- */
-internal fun Profile.withPassengerVehicle(original: Vehicle?): Profile {
-    if (preferredMode != PreferredMode.PASAJERO || vehicle == null) return this
-    val errors = (ProfileValidator.validate(this) as? ProfileValidationResult.Invalid)?.errors.orEmpty()
-    val vehicleErrors = setOf(
-        ProfileValidationError.VEHICLE_BRAND_BLANK,
-        ProfileValidationError.VEHICLE_MODEL_BLANK,
-        ProfileValidationError.VEHICLE_COLOR_BLANK,
-        ProfileValidationError.VEHICLE_PLATE_BLANK,
-        ProfileValidationError.VEHICLE_PLATE_INVALID,
-    )
-    return if (errors.any { it in vehicleErrors }) copy(vehicle = original) else this
 }

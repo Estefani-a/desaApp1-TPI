@@ -6,11 +6,11 @@ import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
 import com.example.uniride.domain.model.Campus
 import com.example.uniride.domain.model.CampusCode
-import com.example.uniride.domain.model.DomainFixtures.trip
 import com.example.uniride.domain.model.Direction
 import com.example.uniride.domain.model.DomainFixtures.DRIVER_ID
 import com.example.uniride.domain.model.DomainFixtures.PASSENGER_ID
 import com.example.uniride.domain.model.DomainFixtures.reservation
+import com.example.uniride.domain.model.DomainFixtures.trip
 import com.example.uniride.domain.model.Participant
 import com.example.uniride.domain.model.PreferredMode
 import com.example.uniride.domain.model.Profile
@@ -26,6 +26,7 @@ import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCas
 import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
 import com.example.uniride.domain.usecase.reservation.ObserveMyActiveTripUseCase
 import com.example.uniride.domain.usecase.trip.ObserveFeedFiltersUseCase
+import com.example.uniride.domain.usecase.trip.ObserveFeedTripsUseCase
 import com.example.uniride.domain.usecase.trip.ObserveLastTripsRefreshUseCase
 import com.example.uniride.domain.usecase.trip.ObserveTripsUseCase
 import com.example.uniride.domain.usecase.trip.RefreshTripsUseCase
@@ -39,9 +40,6 @@ import com.example.uniride.fake.FakeTripRepository
 import com.example.uniride.fake.MainDispatcherRule
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.Greeting
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -52,6 +50,9 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 
 /** B1 Explorar (RF03) with the offline scenarios of 12.1. "Now" is 2026-11-20 18:00. */
 class FeedViewModelTest {
@@ -81,7 +82,11 @@ class FeedViewModelTest {
 
     private fun TestScope.viewModel(clock: Clock = this@FeedViewModelTest.clock): FeedViewModel {
         val viewModel = FeedViewModel(
-            observeTrips = ObserveTripsUseCase(trips, clock),
+            observeFeedTrips = ObserveFeedTripsUseCase(
+                ObserveTripsUseCase(trips, clock),
+                profiles,
+                ObserveMyActiveTripUseCase(trips, reservations, clock),
+            ),
             refreshTrips = RefreshTripsUseCase(trips),
             observeFeedFilters = ObserveFeedFiltersUseCase(filters, clock),
             saveFeedFilters = SaveFeedFiltersUseCase(filters),
@@ -90,7 +95,6 @@ class FeedViewModelTest {
             observeLastTripsRefresh = ObserveLastTripsRefreshUseCase(trips),
             observeConnectivity = ObserveConnectivityUseCase(network),
             observeCurrentUser = ObserveCurrentUserUseCase(profiles),
-            observeMyActiveTrip = ObserveMyActiveTripUseCase(trips, reservations, clock),
             clock = clock,
         )
         // uiState is WhileSubscribed: someone has to collect it, like the screen does
