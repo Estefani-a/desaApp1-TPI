@@ -316,11 +316,11 @@ private fun ProfileStep(state: RegisterUiState, onAction: (RegisterAction) -> Un
         )
     }
 
-    if (state.showsVehicle) {
+    if (state.profile.showsVehicle) {
         Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
             Text(
                 text = stringResource(
-                    if (state.isVehicleRequired) {
+                    if (state.profile.isVehicleRequired) {
                         R.string.auth_register_vehicle_title
                     } else {
                         R.string.auth_register_vehicle_title_optional
@@ -427,7 +427,6 @@ private fun RegisterAccountStepErrorPreview() {
                 confirmPassword = "Secreta124",
                 confirmPasswordErrorRes = R.string.auth_error_password_mismatch,
                 generalErrorRes = R.string.auth_register_email_exists,
-                isEmailAlreadyRegistered = true,
             ),
             onAction = {},
             onLoginClick = {},

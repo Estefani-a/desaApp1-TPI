@@ -9,15 +9,7 @@ import com.example.uniride.presentation.common.ProfileForm
 data class EditProfileData(
     val email: String = "",
     val form: ProfileForm = ProfileForm(),
-) {
-    /** As in A4: the vehicle block shows up when the mode includes driving. */
-    val showsVehicle: Boolean
-        get() = form.preferredMode != PreferredMode.PASAJERO
-
-    /** Only [PreferredMode.CONDUCTOR] requires the vehicle (ProfileValidator); with AMBOS it is optional. */
-    val isVehicleRequired: Boolean
-        get() = form.preferredMode == PreferredMode.CONDUCTOR
-}
+)
 
 data class EditProfileUiState(
     val content: ContentState<EditProfileData> = ContentState.Loading,

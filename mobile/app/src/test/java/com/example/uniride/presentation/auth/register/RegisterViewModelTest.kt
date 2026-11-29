@@ -251,7 +251,7 @@ class RegisterViewModelTest {
 
         fillValidPassenger(vm)
         vm.onAction(RegisterAction.PreferredModeChanged(PreferredMode.CONDUCTOR))
-        assertTrue(vm.uiState.value.isVehicleRequired)
+        assertTrue(vm.uiState.value.profile.isVehicleRequired)
         assertTrue(vm.uiState.value.profile.hasVehicle)
         vm.onAction(RegisterAction.Submit)
 
@@ -270,7 +270,7 @@ class RegisterViewModelTest {
         vm.effects.test {
             fillValidPassenger(vm)
             vm.onAction(RegisterAction.PreferredModeChanged(PreferredMode.AMBOS))
-            assertFalse(vm.uiState.value.isVehicleRequired)
+            assertFalse(vm.uiState.value.profile.isVehicleRequired)
             assertFalse(vm.uiState.value.profile.hasVehicle)
             vm.onAction(RegisterAction.Submit)
 
@@ -304,7 +304,7 @@ class RegisterViewModelTest {
         vm.onAction(RegisterAction.VehicleBrandChanged("Fiat"))
         vm.onAction(RegisterAction.PreferredModeChanged(PreferredMode.PASAJERO))
 
-        assertFalse(vm.uiState.value.showsVehicle)
+        assertFalse(vm.uiState.value.profile.showsVehicle)
         assertFalse(vm.uiState.value.profile.hasVehicle)
         // The typed data is kept in case the user chooses a driving mode again
         assertEquals("Fiat", vm.uiState.value.profile.vehicleBrand)

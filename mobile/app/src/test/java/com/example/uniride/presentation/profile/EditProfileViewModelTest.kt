@@ -67,8 +67,8 @@ class EditProfileViewModelTest {
         assertEquals(PreferredMode.CONDUCTOR, data.form.preferredMode)
         assertTrue(data.form.hasVehicle)
         assertEquals("Cronos", data.form.vehicleModel)
-        assertTrue(data.showsVehicle)
-        assertTrue(data.isVehicleRequired)
+        assertTrue(data.form.showsVehicle)
+        assertTrue(data.form.isVehicleRequired)
     }
 
     @Test
@@ -107,8 +107,8 @@ class EditProfileViewModelTest {
         keepActive(vm)
 
         vm.onAction(EditProfileAction.PreferredModeChanged(PreferredMode.AMBOS))
-        assertTrue(vm.data().showsVehicle)
-        assertFalse(vm.data().isVehicleRequired)
+        assertTrue(vm.data().form.showsVehicle)
+        assertFalse(vm.data().form.isVehicleRequired)
         vm.onAction(EditProfileAction.Save)
 
         assertEquals(EditProfileEffect.Saved, vm.effects.first())

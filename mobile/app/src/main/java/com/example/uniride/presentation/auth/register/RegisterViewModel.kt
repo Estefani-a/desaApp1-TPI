@@ -62,7 +62,6 @@ class RegisterViewModel @Inject constructor(
                     email = action.value,
                     emailErrorRes = null,
                     generalErrorRes = null,
-                    isEmailAlreadyRegistered = false,
                 )
             }
             is RegisterAction.PasswordChanged -> formState.update {
@@ -125,7 +124,7 @@ class RegisterViewModel @Inject constructor(
 
         formState.update {
             if (emailError == null && passwordError == null && confirmError == null && fullNameError == null) {
-                it.copy(step = RegisterStep.PROFILE, generalErrorRes = null, isEmailAlreadyRegistered = false)
+                it.copy(step = RegisterStep.PROFILE, generalErrorRes = null)
             } else {
                 it.copy(
                     emailErrorRes = emailError,
@@ -164,7 +163,6 @@ class RegisterViewModel @Inject constructor(
                 confirmPasswordErrorRes = null,
                 profile = it.profile.clearErrors(),
                 generalErrorRes = null,
-                isEmailAlreadyRegistered = false,
             )
         }
         viewModelScope.launch {
@@ -187,7 +185,6 @@ class RegisterViewModel @Inject constructor(
                         isSubmitting = false,
                         step = RegisterStep.ACCOUNT,
                         generalErrorRes = R.string.auth_register_email_exists,
-                        isEmailAlreadyRegistered = true,
                     )
                 }
                 is RegisterResult.Failed -> formState.update {

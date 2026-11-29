@@ -1,6 +1,7 @@
 package com.example.uniride.presentation.auth.register
 
 import androidx.annotation.StringRes
+import com.example.uniride.R
 import com.example.uniride.domain.model.PreferredMode
 import com.example.uniride.domain.validation.EmailValidationResult
 import com.example.uniride.domain.validation.EmailValidator
@@ -29,8 +30,6 @@ data class RegisterUiState(
     @param:StringRes val confirmPasswordErrorRes: Int? = null,
     @param:StringRes val termsErrorRes: Int? = null,
     @param:StringRes val generalErrorRes: Int? = null,
-    /** The email is already registered (A3): the notice offers "Ingresar". */
-    val isEmailAlreadyRegistered: Boolean = false,
     val isSubmitting: Boolean = false,
     val isOffline: Boolean = false,
 ) {
@@ -44,6 +43,10 @@ data class RegisterUiState(
     val metPasswordRequirements: Set<PasswordRequirement>
         get() = metPasswordRequirements(password)
 
+    /** The email is already registered (A3): the general error is that one and the notice offers "Ingresar". */
+    val isEmailAlreadyRegistered: Boolean
+        get() = generalErrorRes == R.string.auth_register_email_exists
+
     val isEmailValid: Boolean
         get() = EmailValidator.validate(email) == EmailValidationResult.Valid
 
@@ -53,14 +56,6 @@ data class RegisterUiState(
             isEmailValid &&
             passwordErrors.isEmpty() &&
             confirmPassword == password
-
-    /** The vehicle block of A4 shows up when the mode includes driving. */
-    val showsVehicle: Boolean
-        get() = profile.preferredMode != PreferredMode.PASAJERO
-
-    /** Only [PreferredMode.CONDUCTOR] requires the vehicle (ProfileValidator); with AMBOS it is optional. */
-    val isVehicleRequired: Boolean
-        get() = profile.preferredMode == PreferredMode.CONDUCTOR
 
     val canSubmit: Boolean
         get() = acceptedTerms && !isSubmitting

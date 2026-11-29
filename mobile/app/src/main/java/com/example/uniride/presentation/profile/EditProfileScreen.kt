@@ -237,11 +237,11 @@ private fun EditProfileForm(
             )
         }
 
-        if (data.showsVehicle) {
+        if (data.form.showsVehicle) {
             Column(verticalArrangement = Arrangement.spacedBy(Dimens.SpaceM)) {
                 Text(
                     text = stringResource(
-                        if (data.isVehicleRequired) {
+                        if (data.form.isVehicleRequired) {
                             R.string.profile_edit_vehicle_title
                         } else {
                             R.string.profile_edit_vehicle_title_optional

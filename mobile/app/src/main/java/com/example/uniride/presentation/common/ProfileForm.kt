@@ -61,6 +61,14 @@ data class ProfileForm(
         },
     )
 
+    /** The vehicle block of A4 and D2 shows up when the mode includes driving. */
+    val showsVehicle: Boolean
+        get() = preferredMode != PreferredMode.PASAJERO
+
+    /** Only [PreferredMode.CONDUCTOR] requires the vehicle (ProfileValidator); with AMBOS it is optional. */
+    val isVehicleRequired: Boolean
+        get() = preferredMode == PreferredMode.CONDUCTOR
+
     /** Whether the user typed something in any field of the vehicle. */
     fun hasAnyVehicleField(): Boolean =
         listOf(vehicleBrand, vehicleModel, vehicleColor, vehiclePlate).any { it.isNotBlank() }
