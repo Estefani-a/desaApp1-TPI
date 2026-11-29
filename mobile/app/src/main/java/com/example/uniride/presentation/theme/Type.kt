@@ -37,14 +37,22 @@ internal val UniRideFontFamily = FontFamily(
 
 private val Base = TextStyle(fontFamily = UniRideFontFamily)
 
+// Title/L of the guide: titles of the screens
+private val TitleL = Base.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.4).sp)
+
+// Display/L of the guide: the headline of the login and the brand
+private val DisplayL = Base.copy(fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.8).sp)
+
 val Typography = Typography(
-    // Display/L: the headline of the login
-    headlineLarge = Base.copy(fontWeight = FontWeight.ExtraBold, fontSize = 30.sp, lineHeight = 36.sp, letterSpacing = (-0.8).sp),
+    // The guide has no bigger styles: the display roles use Display/L so nothing falls back to Roboto
+    displayLarge = DisplayL,
+    displayMedium = DisplayL,
+    displaySmall = DisplayL,
+    headlineLarge = DisplayL,
     // Numeric/L and Brand/Wordmark: prices and the name of the app
     headlineMedium = Base.copy(fontWeight = FontWeight.ExtraBold, fontSize = 24.sp, lineHeight = 28.sp, letterSpacing = (-0.6).sp),
-    // Title/L: titles of the screens
-    headlineSmall = Base.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.4).sp),
-    titleLarge = Base.copy(fontWeight = FontWeight.Bold, fontSize = 22.sp, lineHeight = 28.sp, letterSpacing = (-0.4).sp),
+    headlineSmall = TitleL,
+    titleLarge = TitleL,
     // Title/M: top app bar and sections
     titleMedium = Base.copy(fontWeight = FontWeight.Bold, fontSize = 17.sp, lineHeight = 22.sp, letterSpacing = (-0.2).sp),
     // Title/S: names and places on the cards

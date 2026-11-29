@@ -8,11 +8,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 
 /*
- * Roles of the guide: primary is the violet of the main actions, the active tab and the links;
- * secondary is the ink of the selected options (segmented buttons, the dark trip card);
- * tertiary is the lime accent of the "HOY" badge and the route dots. The bottom bar indicator
- * and the info chips use the light violet (secondaryContainer), and the warnings and the
- * offline banner use the amber of the guide (tertiaryContainer).
+ * Roles of the guide:
+ * - primary: the violet of the main actions, the active tab and the links.
+ * - secondary: the ink of what is selected or confirmed when a component paints it on purpose
+ *   (the confirmed chip, the chosen option of the direction filter). The Material components
+ *   that read secondaryContainer by default (segmented buttons, the bottom bar indicator, the
+ *   info chips) get the light violet.
+ * - tertiary: the lime accent of the "HOY" badge and the route dots. tertiaryContainer is not
+ *   its container: it is the amber of the guide for the warnings and the offline banner.
+ * - background is the light gray of the screens and surface the white of the cards.
  */
 internal val LightColorScheme = lightColorScheme(
     primary = Primary,
@@ -27,17 +31,17 @@ internal val LightColorScheme = lightColorScheme(
     onTertiary = OnAccent,
     tertiaryContainer = WarningContainer,
     onTertiaryContainer = OnWarningContainer,
-    error = Error,
+    error = ErrorText,
     onError = Card,
     errorContainer = ErrorContainer,
     onErrorContainer = OnErrorContainer,
     background = Surface,
     onBackground = Ink,
-    surface = Surface,
+    surface = Card,
     onSurface = Ink,
     surfaceVariant = Outline,
     onSurfaceVariant = InkMuted,
-    outline = InkSubtle,
+    outline = FieldOutline,
     outlineVariant = Outline,
     surfaceContainerLowest = Card,
     surfaceContainerLow = Card,
@@ -68,7 +72,7 @@ internal val DarkColorScheme = darkColorScheme(
     onErrorContainer = OnErrorContainerDark,
     background = BackgroundDark,
     onBackground = InkDark,
-    surface = BackgroundDark,
+    surface = SurfaceContainerLowDark,
     onSurface = InkDark,
     surfaceVariant = SurfaceContainerHighestDark,
     onSurfaceVariant = InkMutedDark,
