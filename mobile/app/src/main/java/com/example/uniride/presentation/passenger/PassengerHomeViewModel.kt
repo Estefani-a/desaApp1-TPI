@@ -18,7 +18,7 @@ import com.example.uniride.domain.usecase.trip.RefreshMyTripsUseCase
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
-import com.example.uniride.presentation.reservations.passengerMessageRes
+import com.example.uniride.presentation.common.passengerMessageRes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.time.Clock
 import java.time.LocalDate

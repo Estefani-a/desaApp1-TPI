@@ -67,7 +67,7 @@ import com.example.uniride.presentation.common.openDialer
 import com.example.uniride.presentation.common.openWhatsApp
 import com.example.uniride.presentation.feed.ActiveTripSlot
 import com.example.uniride.presentation.feed.FeedRoute
-import com.example.uniride.presentation.reservations.passengerMessageRes
+import com.example.uniride.presentation.common.passengerMessageRes
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
 import com.example.uniride.presentation.theme.extendedColors
@@ -78,6 +78,8 @@ import java.time.LocalDate
  * B1 Inicio del pasajero: the feed ([FeedRoute], RF03) with the active trip above the list when
  * there is one (RF04, B4/B5/B7). Each part keeps its own ViewModel: this one only adds the card
  * of the active trip, the dialog to cancel the request (B8) and the call / WhatsApp of the driver.
+ * Embedding the feed of `feed` here is deliberate composition between features: B1 is one screen
+ * made of both. Everything else shared lives in `presentation/common`.
  */
 @Composable
 fun PassengerHomeRoute(

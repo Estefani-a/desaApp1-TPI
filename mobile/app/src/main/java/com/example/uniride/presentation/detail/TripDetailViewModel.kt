@@ -22,8 +22,8 @@ import com.example.uniride.domain.validation.SeatRequestDecision
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
-import com.example.uniride.presentation.reservations.messageRes
-import com.example.uniride.presentation.reservations.passengerMessageRes
+import com.example.uniride.presentation.common.messageRes
+import com.example.uniride.presentation.common.passengerMessageRes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow

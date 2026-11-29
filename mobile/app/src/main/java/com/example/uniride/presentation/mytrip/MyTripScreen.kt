@@ -75,7 +75,7 @@ import com.example.uniride.presentation.common.formatTime
 import com.example.uniride.presentation.common.openDialer
 import com.example.uniride.presentation.common.openWhatsApp
 import com.example.uniride.presentation.common.step
-import com.example.uniride.presentation.reservations.passengerMessageRes
+import com.example.uniride.presentation.common.passengerMessageRes
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
 import com.example.uniride.presentation.theme.extendedColors

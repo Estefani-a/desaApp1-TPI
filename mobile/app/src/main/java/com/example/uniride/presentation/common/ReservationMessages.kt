@@ -1,4 +1,4 @@
-package com.example.uniride.presentation.reservations
+package com.example.uniride.presentation.common
 
 import androidx.annotation.StringRes
 import com.example.uniride.R

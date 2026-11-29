@@ -1,4 +1,4 @@
-package com.example.uniride.presentation.reservations.components
+package com.example.uniride.presentation.common
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -14,10 +14,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.example.uniride.domain.model.ReservationStatus
-import com.example.uniride.presentation.common.PendingSyncChip
-import com.example.uniride.presentation.common.StatusChip
-import com.example.uniride.presentation.common.labelRes
-import com.example.uniride.presentation.common.tone
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
 

@@ -153,7 +153,11 @@ fun DriverHomeRoute(
 }
 
 /**
- * Inicio del conductor (RF02, RF04). Without a published trip it is C1: greeting, the question,
+ * Inicio del conductor (RF02, RF04). Deliberate composition between features: this Inicio embeds the
+ * panel of `reservations` (C4), which is the same screen the driver opens from Mis viajes, instead of
+ * copying it. Everything else shared lives in `presentation/common`.
+ *
+ * Without a published trip it is C1: greeting, the question,
  * the button to publish and the vehicle. With one it is C4 (or C6 when it is full): the panel of
  * the next trip with its requests and passengers; the other upcoming trips go under it. Offline
  * it keeps showing what is saved under the "Sin conexión" banner (C4a) and a trip or an answer not

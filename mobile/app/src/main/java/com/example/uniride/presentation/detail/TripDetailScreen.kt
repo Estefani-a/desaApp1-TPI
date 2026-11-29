@@ -69,9 +69,9 @@ import com.example.uniride.presentation.common.firstNameOf
 import com.example.uniride.presentation.common.formatMoney
 import com.example.uniride.presentation.common.labelRes
 import com.example.uniride.presentation.common.tone
-import com.example.uniride.presentation.reservations.components.ReservationStatusRow
-import com.example.uniride.presentation.reservations.messageRes
-import com.example.uniride.presentation.reservations.passengerMessageRes
+import com.example.uniride.presentation.common.ReservationStatusRow
+import com.example.uniride.presentation.common.messageRes
+import com.example.uniride.presentation.common.passengerMessageRes
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
 import java.time.Instant

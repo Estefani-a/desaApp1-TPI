@@ -58,6 +58,7 @@ import com.example.uniride.presentation.common.StatusChip
 import com.example.uniride.presentation.common.StatusTone
 import com.example.uniride.presentation.common.TripStatusChip
 import com.example.uniride.presentation.common.VerifiedRating
+import com.example.uniride.presentation.common.driverMessageRes
 import com.example.uniride.presentation.common.firstNameOf
 import com.example.uniride.presentation.common.formatMoney
 import com.example.uniride.presentation.common.formatPhone

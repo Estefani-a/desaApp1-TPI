@@ -20,6 +20,7 @@ import com.example.uniride.domain.usecase.reservation.RespondToRequestUseCase
 import com.example.uniride.domain.usecase.trip.FinishTripUseCase
 import com.example.uniride.presentation.common.AppMessages
 import com.example.uniride.presentation.common.ContentState
+import com.example.uniride.presentation.common.driverMessageRes
 import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
 import dagger.assisted.Assisted
