@@ -9,8 +9,7 @@ import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.fake.FakeFeedFiltersRepository
 import com.example.uniride.fake.FakeTripRepository
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
+import com.example.uniride.fake.virtualClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Test
@@ -19,6 +18,11 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
 
 /** RF03: what the feed lists and how the filters are restored. "Now" is 2026-11-20 18:00. */
 class FeedUseCasesTest {
@@ -38,6 +42,23 @@ class FeedUseCasesTest {
         val listed = ObserveTripsUseCase(repository, clock)(TripFilters()).first()
 
         assertEquals(listOf("early", "late", "tomorrow"), listed.map { it.id.value })
+    }
+
+    @Test
+    fun `un viaje que sale con la pantalla abierta desaparece del feed sin esperar a Room`() = runTest {
+        val moving = virtualClock(Instant.parse("2026-11-20T21:00:00Z"))
+        val soon = trip(time = LocalTime.of(18, 30)).copy(id = TripId("soon"))
+        val later = trip(time = LocalTime.of(22, 0)).copy(id = TripId("later"))
+        val repository = FakeTripRepository(listOf(soon, later))
+        val seen = mutableListOf<List<String>>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            ObserveTripsUseCase(repository, moving)(TripFilters()).collect { list -> seen += list.map { it.id.value } }
+        }
+
+        advanceTimeBy(32 * 60_000L)
+
+        assertEquals(listOf("soon", "later"), seen.first())
+        assertEquals(listOf("later"), seen.last())
     }
 
     @Test
