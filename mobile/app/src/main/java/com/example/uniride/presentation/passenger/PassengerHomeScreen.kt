@@ -200,7 +200,7 @@ fun ActiveTripCard(
                                 departure,
                             )
                         }
-                    PassengerTripStage.PENDING, PassengerTripStage.NONE ->
+                    PassengerTripStage.PENDING, PassengerTripStage.NONE, PassengerTripStage.FINISHED_UNANSWERED ->
                         stringResource(R.string.passenger_home_waiting_for, firstNameOf(trip.driver.displayName).orEmpty())
                 },
                 style = MaterialTheme.typography.titleMedium,

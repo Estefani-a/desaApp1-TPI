@@ -40,7 +40,12 @@ class ObservePassengerTripsUseCase @Inject constructor(
                 combine(withTrips, reservationRepository.observePendingReservationIds(), clock.minuteTicks()) { pairs, pending, _ ->
                     val now = LocalDateTime.now(clock)
                     val entries = pairs.map { (trip, reservation) ->
-                        MyTripsEntry(trip, reservation.status, isPendingSync = reservation.id in pending)
+                        MyTripsEntry(
+                            trip,
+                            reservation.status,
+                            isPendingSync = reservation.id in pending,
+                            hasStarted = trip.schedule.hasDepartedAt(now),
+                        )
                     }
                     entries.split { it.reservationStatus?.isActive == true && it.trip.isUpcomingAt(now) }
                 }

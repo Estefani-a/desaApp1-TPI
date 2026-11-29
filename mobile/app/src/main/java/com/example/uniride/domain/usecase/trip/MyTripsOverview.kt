@@ -1,5 +1,6 @@
 package com.example.uniride.domain.usecase.trip
 
+import com.example.uniride.domain.model.PassengerTripStage
 import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.model.Trip
 
@@ -10,7 +11,13 @@ data class MyTripsEntry(
     val reservationStatus: ReservationStatus?,
     /** Created or changed on this phone and not sent yet (isSync = false). */
     val isPendingSync: Boolean,
-)
+    /** The trip already left. */
+    val hasStarted: Boolean = false,
+) {
+    /** Where the trip stands for the passenger, as Inicio and Mi viaje say it; `null` for the driver. */
+    val stage: PassengerTripStage?
+        get() = reservationStatus?.let { PassengerTripStage.of(trip.status, it, hasStarted) }
+}
 
 /**
  * Mis viajes split in its two tabs: [upcoming] (soonest first) and [history] (latest first).

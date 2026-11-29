@@ -59,12 +59,12 @@ class PassengerTripStageConsistencyTest {
     }
 
     @Test
-    fun `con la reserva rechazada y el viaje cancelado los dos dicen cancelado`() = runTest {
+    fun `con la reserva rechazada y el viaje cancelado los dos dicen rechazado`() = runTest {
         trips.trips.value = listOf(trip(status = TripStatus.CANCELADO, date = tomorrow))
         reservations.reservations.value = listOf(reservation(ReservationStatus.RECHAZADA))
 
-        assertEquals(PassengerTripStage.TRIP_CANCELLED, inicio().first()!!.stage)
-        assertEquals(PassengerTripStage.TRIP_CANCELLED, miViaje(TRIP_ID).first()!!.stage)
+        assertEquals(PassengerTripStage.REJECTED, inicio().first()!!.stage)
+        assertEquals(PassengerTripStage.REJECTED, miViaje(TRIP_ID).first()!!.stage)
     }
 
     @Test

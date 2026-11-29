@@ -2,14 +2,13 @@ package com.example.uniride.domain.usecase.trip
 
 import com.example.uniride.domain.model.DomainFixtures
 import com.example.uniride.domain.model.DomainFixtures.trip
+import com.example.uniride.domain.model.PassengerTripStage
 import com.example.uniride.domain.model.ReservationId
 import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.fake.FakeReservationRepository
 import com.example.uniride.fake.FakeTripRepository
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -18,6 +17,8 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 
 /** Mis viajes (B10, C9): what goes to Próximos and what to Historial. "Now" is 2026-11-20 18:00. */
 class MyTripsUseCasesTest {
@@ -185,5 +186,28 @@ class MyTripsUseCasesTest {
         val overview = ObservePassengerTripsUseCase(trips, reservations, clock)().first()
 
         assertEquals(listOf(ReservationStatus.PENDIENTE), overview.upcoming.map { it.reservationStatus })
+    }
+
+    @Test
+    fun `cada entrada del pasajero trae la misma etapa que Mi viaje`() = runTest {
+        givenPassengerTrips()
+
+        val entries = ObservePassengerTripsUseCase(trips, reservations, clock)().first().let { it.upcoming + it.history }
+
+        val stages = entries.associate { it.trip.id.value to it.stage }
+        assertEquals(PassengerTripStage.CONFIRMED, stages["aceptado"])
+        assertEquals(PassengerTripStage.PENDING, stages["pendiente"])
+        assertEquals(PassengerTripStage.REJECTED, stages["rechazado"])
+        assertEquals(PassengerTripStage.TRIP_CANCELLED, stages["cancelado-por-conductor"])
+        assertEquals(PassengerTripStage.FINISHED, stages["finalizado"])
+    }
+
+    @Test
+    fun `las entradas del conductor no tienen etapa de pasajero`() = runTest {
+        givenDriverTrips()
+
+        val overview = ObserveDriverTripsUseCase(trips, clock)().first()
+
+        assertTrue((overview.upcoming + overview.history).all { it.stage == null })
     }
 }

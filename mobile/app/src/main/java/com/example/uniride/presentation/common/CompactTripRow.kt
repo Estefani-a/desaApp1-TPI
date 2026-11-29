@@ -20,11 +20,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.uniride.R
-import com.example.uniride.domain.model.ReservationStatus
-import com.example.uniride.domain.model.TripStatus
 import com.example.uniride.domain.usecase.trip.MyTripsEntry
 import com.example.uniride.presentation.common.PendingSyncChip
-import com.example.uniride.presentation.common.ReservationStatusChip
 import com.example.uniride.presentation.common.StatusChip
 import com.example.uniride.presentation.common.TripStatusChip
 import com.example.uniride.presentation.common.dateLabel
@@ -77,17 +74,18 @@ fun CompactTripRow(entry: MyTripsEntry, campusName: String?, today: LocalDate, o
     }
 }
 
-/** What is not synced yet says so first; then the trip if it was cancelled, or the reservation. */
+/**
+ * What is not synced yet says so first. Then, for the passenger, the stage of the trip, the same
+ * chip as Inicio and Mi viaje; for the driver, the state of the trip.
+ */
 @Composable
 private fun EntryStatus(entry: MyTripsEntry) {
-    val reservationStatus = entry.reservationStatus
+    val stage = entry.stage
+    val chipRes = stage?.chipRes
+    val tone = stage?.chipTone
     when {
         entry.isPendingSync -> PendingSyncChip(textRes = R.string.common_pending_sync_short)
-        reservationStatus == null || entry.trip.status == TripStatus.CANCELADO || entry.trip.status == TripStatus.FINALIZADO ->
-            TripStatusChip(entry.trip.status)
-        // B10 says "Confirmado" for an accepted reservation, like B5; the driver's panel keeps "Aceptada"
-        reservationStatus == ReservationStatus.ACEPTADA ->
-            StatusChip(text = stringResource(R.string.my_trips_passenger_confirmed), tone = reservationStatus.tone)
-        else -> ReservationStatusChip(reservationStatus)
+        chipRes != null && tone != null -> StatusChip(text = stringResource(chipRes), tone = tone)
+        else -> TripStatusChip(entry.trip.status)
     }
 }

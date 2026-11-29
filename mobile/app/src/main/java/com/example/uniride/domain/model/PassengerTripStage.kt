@@ -16,8 +16,11 @@ enum class PassengerTripStage {
     /** The seat is confirmed and the trip already left. */
     IN_TRIP,
 
-    /** The trip was finished (and the request was not rejected or cancelled). */
+    /** The seat was confirmed and the trip was finished. */
     FINISHED,
+
+    /** The trip was finished while the request was never answered: there was no seat to travel on. */
+    FINISHED_UNANSWERED,
 
     /** B7: the driver did not accept the request. */
     REJECTED,
@@ -33,26 +36,30 @@ enum class PassengerTripStage {
     ;
 
     /** The trip is over for the passenger, who is offered other trips instead of a cancel. */
-    val isEnded: Boolean get() = this == REJECTED || this == CANCELLED || this == TRIP_CANCELLED
+    val isEnded: Boolean
+        get() = this == REJECTED || this == CANCELLED || this == TRIP_CANCELLED || this == FINISHED_UNANSWERED
 
     companion object {
         /**
          * Priorities, first match wins:
          * 1. no reservation: [NONE];
-         * 2. the driver cancelled the trip: [TRIP_CANCELLED], whatever the reservation says (a
-         *    cancelled trip cancels its reservations too, so that is the reason the passenger needs);
-         * 3. an answer or a cancel on the reservation: [REJECTED], [CANCELLED];
-         * 4. the trip was finished: [FINISHED], also for a request nobody answered;
-         * 5. an unanswered request: [PENDING]; an accepted one: [IN_TRIP] if the trip left,
+         * 2. the driver rejected the request: [REJECTED]. It came first and is the real reason the
+         *    passenger has no seat, even if the trip was cancelled later;
+         * 3. the driver cancelled the trip: [TRIP_CANCELLED]. A cancelled trip cancels its
+         *    reservations too, so this goes before the passenger's own cancel: it is the reason;
+         * 4. the passenger cancelled the reservation: [CANCELLED];
+         * 5. the trip was finished: [FINISHED], or [FINISHED_UNANSWERED] if nobody answered the request;
+         * 6. an unanswered request: [PENDING]; an accepted one: [IN_TRIP] if the trip left,
          *    otherwise [CONFIRMED].
          */
         fun of(tripStatus: TripStatus, reservationStatus: ReservationStatus?, hasStarted: Boolean): PassengerTripStage {
             if (reservationStatus == null) return NONE
             return when {
-                tripStatus == TripStatus.CANCELADO -> TRIP_CANCELLED
                 reservationStatus == ReservationStatus.RECHAZADA -> REJECTED
+                tripStatus == TripStatus.CANCELADO -> TRIP_CANCELLED
                 reservationStatus == ReservationStatus.CANCELADA -> CANCELLED
-                tripStatus == TripStatus.FINALIZADO -> FINISHED
+                tripStatus == TripStatus.FINALIZADO ->
+                    if (reservationStatus == ReservationStatus.PENDIENTE) FINISHED_UNANSWERED else FINISHED
                 reservationStatus == ReservationStatus.PENDIENTE -> PENDING
                 hasStarted -> IN_TRIP
                 else -> CONFIRMED

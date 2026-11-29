@@ -16,7 +16,7 @@ val PassengerTripStage.chipRes: Int?
         PassengerTripStage.PENDING -> R.string.passenger_home_chip_pending
         PassengerTripStage.CONFIRMED -> R.string.passenger_home_chip_confirmed
         PassengerTripStage.IN_TRIP -> R.string.progress_in_trip
-        PassengerTripStage.FINISHED -> R.string.progress_finished
+        PassengerTripStage.FINISHED, PassengerTripStage.FINISHED_UNANSWERED -> R.string.progress_finished
         PassengerTripStage.REJECTED -> R.string.passenger_home_chip_rejected
         PassengerTripStage.CANCELLED -> R.string.reservation_status_cancelada
         PassengerTripStage.TRIP_CANCELLED -> R.string.passenger_home_chip_cancelled
@@ -29,7 +29,7 @@ val PassengerTripStage.chipTone: StatusTone?
         PassengerTripStage.PENDING -> StatusTone.WARNING
         PassengerTripStage.CONFIRMED -> StatusTone.POSITIVE
         PassengerTripStage.IN_TRIP -> StatusTone.INFO
-        PassengerTripStage.FINISHED, PassengerTripStage.CANCELLED -> StatusTone.NEUTRAL
+        PassengerTripStage.FINISHED, PassengerTripStage.FINISHED_UNANSWERED, PassengerTripStage.CANCELLED -> StatusTone.NEUTRAL
         PassengerTripStage.REJECTED, PassengerTripStage.TRIP_CANCELLED -> StatusTone.NEGATIVE
         PassengerTripStage.NONE -> null
     }
@@ -42,6 +42,6 @@ val PassengerTripStage.step: TripProgressStep?
         PassengerTripStage.IN_TRIP -> TripProgressStep.IN_TRIP
         PassengerTripStage.FINISHED -> TripProgressStep.FINISHED
         PassengerTripStage.REJECTED, PassengerTripStage.CANCELLED, PassengerTripStage.TRIP_CANCELLED,
-        PassengerTripStage.NONE,
+        PassengerTripStage.FINISHED_UNANSWERED, PassengerTripStage.NONE,
         -> null
     }

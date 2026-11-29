@@ -40,7 +40,8 @@ class PassengerTripStageUiTest {
 
     @Test
     fun `cada etapa tiene un texto distinto en el chip`() {
-        val texts = PassengerTripStage.entries.mapNotNull { it.chipRes }
+        // A finished trip says "Finalizado" whether or not there was a seat
+        val texts = (PassengerTripStage.entries - PassengerTripStage.FINISHED_UNANSWERED).mapNotNull { it.chipRes }
         assertEquals(texts.size, texts.toSet().size)
         assertTrue(texts.isNotEmpty())
     }

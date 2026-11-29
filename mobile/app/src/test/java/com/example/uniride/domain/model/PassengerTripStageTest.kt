@@ -3,6 +3,7 @@ package com.example.uniride.domain.model
 import com.example.uniride.domain.model.PassengerTripStage.CANCELLED
 import com.example.uniride.domain.model.PassengerTripStage.CONFIRMED
 import com.example.uniride.domain.model.PassengerTripStage.FINISHED
+import com.example.uniride.domain.model.PassengerTripStage.FINISHED_UNANSWERED
 import com.example.uniride.domain.model.PassengerTripStage.IN_TRIP
 import com.example.uniride.domain.model.PassengerTripStage.NONE
 import com.example.uniride.domain.model.PassengerTripStage.PENDING
@@ -43,8 +44,8 @@ class PassengerTripStageTest {
     }
 
     @Test
-    fun `una solicitud nunca respondida de un viaje finalizado esta finalizada y no pendiente`() {
-        assertEquals(FINISHED, stage(ReservationStatus.PENDIENTE, TripStatus.FINALIZADO, hasStarted = true))
+    fun `una solicitud nunca respondida de un viaje finalizado no es pendiente ni tiene asiento`() {
+        assertEquals(FINISHED_UNANSWERED, stage(ReservationStatus.PENDIENTE, TripStatus.FINALIZADO, hasStarted = true))
     }
 
     @Test
@@ -58,15 +59,20 @@ class PassengerTripStageTest {
     }
 
     @Test
-    fun `si el conductor cancelo el viaje se muestra cancelado con cualquier reserva`() {
-        ReservationStatus.entries.forEach { status ->
+    fun `si el conductor cancelo el viaje se muestra cancelado con una reserva que no fue rechazada`() {
+        ReservationStatus.entries.filter { it != ReservationStatus.RECHAZADA }.forEach { status ->
             assertEquals("con $status", TRIP_CANCELLED, stage(status, TripStatus.CANCELADO))
         }
     }
 
     @Test
-    fun `un rechazo de un viaje que despues se cancelo se muestra cancelado y no rechazado`() {
-        assertEquals(TRIP_CANCELLED, stage(ReservationStatus.RECHAZADA, TripStatus.CANCELADO))
+    fun `un rechazo de un viaje que despues se cancelo sigue rechazado porque es la causa`() {
+        assertEquals(REJECTED, stage(ReservationStatus.RECHAZADA, TripStatus.CANCELADO))
+    }
+
+    @Test
+    fun `el viaje cancelado va antes que la cancelacion propia`() {
+        assertEquals(TRIP_CANCELLED, stage(ReservationStatus.CANCELADA, TripStatus.CANCELADO))
     }
 
     @Test
@@ -83,7 +89,7 @@ class PassengerTripStageTest {
 
     @Test
     fun `rechazada y cancelada terminan el viaje para el pasajero`() {
-        listOf(REJECTED, CANCELLED, TRIP_CANCELLED).forEach { assertTrue("$it", it.isEnded) }
+        listOf(REJECTED, CANCELLED, TRIP_CANCELLED, FINISHED_UNANSWERED).forEach { assertTrue("$it", it.isEnded) }
     }
 
     @Test
