@@ -89,8 +89,8 @@ private fun DirectionToggle(
                 val isSelected = direction == selected
                 Surface(
                     shape = MaterialTheme.shapes.extraLarge,
-                    color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer,
-                    contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
+                    color = if (isSelected) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.surfaceContainer,
+                    contentColor = if (isSelected) MaterialTheme.colorScheme.onSecondary else MaterialTheme.colorScheme.onSurface,
                     modifier = Modifier
                         .weight(1f)
                         .heightIn(min = Dimens.MinTouchTarget)
