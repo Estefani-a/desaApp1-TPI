@@ -7,6 +7,7 @@ import com.example.uniride.core.result.DataError
 import com.example.uniride.domain.model.AppMode
 import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
+import com.example.uniride.domain.usecase.mode.ObserveCurrentAppModeUseCase
 import com.example.uniride.domain.usecase.trip.MyTripsEntry
 import com.example.uniride.domain.usecase.trip.MyTripsOverview
 import com.example.uniride.domain.usecase.trip.ObserveDriverTripsUseCase
@@ -16,6 +17,9 @@ import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.LocalDate
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -24,23 +28,22 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.time.LocalDate
-import javax.inject.Inject
 
 /**
  * Mis viajes (B10, C9). The lists come from the phone, so they work offline (12.1); the server is
  * only asked for news on open, on pull to refresh and when the connection comes back. The mode
- * comes from the shell, which already knows which modes the profile allows.
+ * comes from [ObserveCurrentAppModeUseCase], the same one the shell uses.
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class MyTripsViewModel @Inject constructor(
+    observeCurrentAppMode: ObserveCurrentAppModeUseCase,
     private val observePassengerTrips: ObservePassengerTripsUseCase,
     private val observeDriverTrips: ObserveDriverTripsUseCase,
     observeCampuses: ObserveCampusesUseCase,
@@ -49,17 +52,18 @@ class MyTripsViewModel @Inject constructor(
     private val clock: Clock,
 ) : ViewModel() {
 
-    private val mode = MutableStateFlow(AppMode.PASAJERO)
     private val selectedTab = MutableStateFlow(MyTripsTab.UPCOMING)
     private val refresh = MutableStateFlow(RefreshStatus())
 
     private val _effects = Channel<MyTripsEffect>(Channel.BUFFERED)
     val effects: Flow<MyTripsEffect> = _effects.receiveAsFlow()
 
-    private val overview: Flow<Pair<AppMode, MyTripsOverview>> = mode.flatMapLatest { current ->
-        val trips = if (current == AppMode.PASAJERO) observePassengerTrips() else observeDriverTrips()
-        trips.map { current to it }
-    }
+    /** The trips of the mode in use, which comes from the same use case as the shell: no copy to feed. */
+    private val overview: Flow<Pair<AppMode, MyTripsOverview>> =
+        observeCurrentAppMode().filterNotNull().map { it.mode }.distinctUntilChanged().flatMapLatest { current ->
+            val trips = if (current == AppMode.PASAJERO) observePassengerTrips() else observeDriverTrips()
+            trips.map { current to it }
+        }
 
     val uiState: StateFlow<MyTripsUiState> = combine(
         overview,
@@ -87,12 +91,11 @@ class MyTripsViewModel @Inject constructor(
 
     fun onAction(action: MyTripsAction) {
         when (action) {
-            is MyTripsAction.ModeChanged -> mode.value = action.mode
             is MyTripsAction.SelectTab -> selectedTab.value = action.tab
             MyTripsAction.Refresh -> refresh()
             MyTripsAction.PublishTrip -> send(MyTripsEffect.NavigateToPublish)
             is MyTripsAction.OpenTrip -> send(
-                if (mode.value == AppMode.PASAJERO) {
+                if (uiState.value.mode == AppMode.PASAJERO) {
                     MyTripsEffect.NavigateToMyTrip(action.tripId)
                 } else {
                     MyTripsEffect.NavigateToDriverPanel(action.tripId)

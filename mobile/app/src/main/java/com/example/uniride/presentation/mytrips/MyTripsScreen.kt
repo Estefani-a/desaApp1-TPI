@@ -58,7 +58,6 @@ import com.example.uniride.presentation.theme.UniRideTheme
  */
 @Composable
 fun MyTripsRoute(
-    appMode: AppMode,
     onOpenMyTrip: (tripId: String) -> Unit,
     onOpenDriverPanel: (tripId: String) -> Unit,
     onPublishTrip: () -> Unit,
@@ -70,7 +69,6 @@ fun MyTripsRoute(
     val appSnackbar = LocalAppSnackbar.current
     val resources = LocalResources.current
 
-    LaunchedEffect(viewModel, appMode) { viewModel.onAction(MyTripsAction.ModeChanged(appMode)) }
     LaunchedEffect(viewModel) {
         viewModel.effects.collect { effect ->
             when (effect) {

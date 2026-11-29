@@ -2,11 +2,13 @@ package com.example.uniride.presentation.navigation
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.example.uniride.domain.usecase.mode.ObserveAppModeUseCase
-import com.example.uniride.domain.usecase.mode.SetAppModeUseCase
+import com.example.uniride.domain.model.AppMode
 import com.example.uniride.domain.usecase.auth.ObserveIsLoggedInUseCase
+import com.example.uniride.domain.usecase.mode.ObserveCurrentAppModeUseCase
+import com.example.uniride.domain.usecase.mode.SetAppModeUseCase
 import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
 import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,17 +20,17 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
- * Shell of the app (G3): the session, the mode chosen with the selector (kept between launches)
- * and the modes the profile allows.
+ * Shell of the app (G3): the session, the mode in use (chosen with the selector, kept between
+ * launches, or the one of the profile) and the modes the profile allows. The mode itself is
+ * decided by [ObserveCurrentAppModeUseCase], the same one Mis viajes reads.
  */
 @HiltViewModel
 class AppViewModel @Inject constructor(
     private val observeIsLoggedIn: ObserveIsLoggedInUseCase,
     observeCurrentUser: ObserveCurrentUserUseCase,
-    observeAppMode: ObserveAppModeUseCase,
+    observeCurrentAppMode: ObserveCurrentAppModeUseCase,
     private val setAppMode: SetAppModeUseCase,
 ) : ViewModel() {
 
@@ -40,14 +42,19 @@ class AppViewModel @Inject constructor(
     val uiState: StateFlow<AppUiState> = combine(
         observeIsLoggedIn(),
         observeCurrentUser(),
-        observeAppMode(),
+        observeCurrentAppMode(),
         pendingPush,
-    ) { isLoggedIn, user, chosenMode, push ->
-        val modes = availableModes(user?.profile)
+    ) { isLoggedIn, user, currentMode, push ->
         AppUiState(
-            session = if (isLoggedIn) SessionStatus.LOGGED_IN else SessionStatus.LOGGED_OUT,
-            appMode = effectiveMode(chosenMode ?: startMode(user?.profile), modes),
-            availableModes = modes,
+            // With a session but without knowing the mode yet (no profile on the phone) the shell
+            // keeps waiting, instead of starting in a mode that may be the wrong one
+            session = when {
+                !isLoggedIn -> SessionStatus.LOGGED_OUT
+                currentMode == null -> SessionStatus.LOADING
+                else -> SessionStatus.LOGGED_IN
+            },
+            appMode = currentMode?.mode ?: AppMode.PASAJERO,
+            availableModes = currentMode?.availableModes ?: AppMode.entries.toSet(),
             userName = user?.profile?.fullName,
             pendingPush = push,
         )

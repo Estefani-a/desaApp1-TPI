@@ -9,7 +9,7 @@ import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.model.User
 import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.model.Vehicle
-import com.example.uniride.domain.usecase.mode.ObserveAppModeUseCase
+import com.example.uniride.domain.usecase.mode.ObserveCurrentAppModeUseCase
 import com.example.uniride.domain.usecase.mode.SetAppModeUseCase
 import com.example.uniride.domain.usecase.auth.ObserveIsLoggedInUseCase
 import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
@@ -53,7 +53,7 @@ class AppViewModelTest {
         val viewModel = AppViewModel(
             observeIsLoggedIn = ObserveIsLoggedInUseCase(session),
             observeCurrentUser = ObserveCurrentUserUseCase(profiles),
-            observeAppMode = ObserveAppModeUseCase(appModes),
+            observeCurrentAppMode = ObserveCurrentAppModeUseCase(appModes, profiles),
             setAppMode = SetAppModeUseCase(appModes),
         )
         // uiState is WhileSubscribed: someone has to collect it, like the screen does
@@ -69,8 +69,28 @@ class AppViewModelTest {
     @Test
     fun `con sesion arranca adentro`() = runTest(mainDispatcherRule.testDispatcher) {
         session.login(EMAIL, PASSWORD)
+        profiles.currentUser.value = user(PreferredMode.PASAJERO, withVehicle = false)
 
         assertEquals(SessionStatus.LOGGED_IN, viewModel().uiState.value.session)
+    }
+
+    @Test
+    fun `con sesion pero sin perfil ni modo elegido espera en lugar de arrancar como pasajero`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            session.login(EMAIL, PASSWORD)
+
+            assertEquals(SessionStatus.LOADING, viewModel().uiState.value.session)
+        }
+
+    @Test
+    fun `con sesion y un modo elegido no espera al perfil`() = runTest(mainDispatcherRule.testDispatcher) {
+        session.login(EMAIL, PASSWORD)
+        appModes.setAppMode(AppMode.CONDUCTOR)
+
+        val state = viewModel().uiState.value
+
+        assertEquals(SessionStatus.LOGGED_IN, state.session)
+        assertEquals(AppMode.CONDUCTOR, state.appMode)
     }
 
     @Test
@@ -208,6 +228,7 @@ class AppViewModelTest {
     @Test
     fun `cuando el shell abre la push deja de estar pendiente`() = runTest(mainDispatcherRule.testDispatcher) {
         session.login(EMAIL, PASSWORD)
+        profiles.currentUser.value = user(PreferredMode.PASAJERO, withVehicle = false)
         val viewModel = viewModel()
         viewModel.onAction(AppAction.OpenFromPush(MY_TRIP))
 

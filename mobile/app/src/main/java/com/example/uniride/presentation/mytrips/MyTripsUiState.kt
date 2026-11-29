@@ -34,8 +34,6 @@ data class MyTripsUiState(
 }
 
 sealed interface MyTripsAction {
-    /** The mode of the shell changed (or the screen opened): it decides which trips to show. */
-    data class ModeChanged(val mode: AppMode) : MyTripsAction
     data class SelectTab(val tab: MyTripsTab) : MyTripsAction
     data object Refresh : MyTripsAction
 

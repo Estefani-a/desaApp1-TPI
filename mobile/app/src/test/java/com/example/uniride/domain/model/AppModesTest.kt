@@ -1,9 +1,5 @@
-package com.example.uniride.presentation.navigation
+package com.example.uniride.domain.model
 
-import com.example.uniride.domain.model.AppMode
-import com.example.uniride.domain.model.PreferredMode
-import com.example.uniride.domain.model.Profile
-import com.example.uniride.domain.model.Vehicle
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -45,5 +41,18 @@ class AppModesTest {
     fun `un modo que ya no esta permitido pasa al primero permitido`() {
         assertEquals(AppMode.PASAJERO, effectiveMode(AppMode.CONDUCTOR, setOf(AppMode.PASAJERO)))
         assertEquals(AppMode.CONDUCTOR, effectiveMode(AppMode.CONDUCTOR, AppMode.entries.toSet()))
+    }
+
+    @Test
+    fun `sin elegir nada arranca en el modo que prefiere el perfil`() {
+        assertEquals(AppMode.CONDUCTOR, startMode(profile(PreferredMode.CONDUCTOR, vehicle)))
+        assertEquals(AppMode.PASAJERO, startMode(profile(PreferredMode.PASAJERO, vehicle)))
+        assertEquals(AppMode.PASAJERO, startMode(profile(PreferredMode.AMBOS, vehicle)))
+    }
+
+    @Test
+    fun `sin perfil todos los modos estan disponibles`() {
+        assertEquals(AppMode.entries.toSet(), availableModes(null))
+        assertEquals(AppMode.PASAJERO, startMode(null))
     }
 }

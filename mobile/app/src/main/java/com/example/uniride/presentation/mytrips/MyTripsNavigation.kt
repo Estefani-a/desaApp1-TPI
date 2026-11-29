@@ -25,9 +25,9 @@ typealias MyTripsContent = @Composable (
     onPublishTrip: () -> Unit,
 ) -> Unit
 
-val DefaultMyTripsContent: MyTripsContent = { appMode, onOpenMyTrip, onOpenDriverPanel, onPublishTrip ->
+/** The ViewModel knows the mode by itself ([com.example.uniride.domain.usecase.mode.ObserveCurrentAppModeUseCase]). */
+val DefaultMyTripsContent: MyTripsContent = { _, onOpenMyTrip, onOpenDriverPanel, onPublishTrip ->
     MyTripsRoute(
-        appMode = appMode,
         onOpenMyTrip = onOpenMyTrip,
         onOpenDriverPanel = onOpenDriverPanel,
         onPublishTrip = onPublishTrip,

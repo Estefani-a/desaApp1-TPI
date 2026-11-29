@@ -1,8 +1,4 @@
-package com.example.uniride.presentation.navigation
-
-import com.example.uniride.domain.model.AppMode
-import com.example.uniride.domain.model.PreferredMode
-import com.example.uniride.domain.model.Profile
+package com.example.uniride.domain.model
 
 /**
  * Modes the user can switch between with the selector. Driving needs a vehicle, so a profile

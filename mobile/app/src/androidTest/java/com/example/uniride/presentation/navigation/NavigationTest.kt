@@ -22,6 +22,8 @@ import com.example.uniride.R
 import com.example.uniride.domain.model.AppMode
 import com.example.uniride.domain.model.PreferredMode
 import com.example.uniride.domain.model.Profile
+import com.example.uniride.domain.model.availableModes
+import com.example.uniride.domain.model.effectiveMode
 import com.example.uniride.presentation.auth.AuthGraphRoute
 import com.example.uniride.presentation.auth.LoginRoute
 import com.example.uniride.presentation.home.HomeRoute

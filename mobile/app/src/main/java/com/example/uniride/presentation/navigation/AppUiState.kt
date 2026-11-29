@@ -2,7 +2,8 @@ package com.example.uniride.presentation.navigation
 
 import com.example.uniride.domain.model.AppMode
 
-/** Whether there is a session. [LOADING] only while the session is read when the app opens. */
+/** Whether there is a session. [LOADING] only while the session is read when the app opens or, with
+ * a session, while the mode is not known yet (nothing chosen and no profile on the phone). */
 enum class SessionStatus { LOADING, LOGGED_IN, LOGGED_OUT }
 
 /**
