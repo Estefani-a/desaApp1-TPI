@@ -109,6 +109,29 @@ class FakeRemoteDataSourcesTest {
     }
 
     @Test
+    fun `la reserva del pasajero es la activa y, si no hay, la mas reciente`() = runBlocking {
+        val store = FakeBackendStore()
+        val trip = store.trips.getValue(FakeBackendStore.DEMO_TRIP_MONSERRAT_ID)
+        val viewer = FakeBackendStore.DEFAULT_PASSENGER_ID
+        fun reservation(id: String, status: String, reservedAt: String) = FakeBackendStore.StoredReservation(
+            reservationId = id,
+            tripId = trip.tripId,
+            passengerId = viewer,
+            status = status,
+            reservedAt = reservedAt,
+            updatedAt = reservedAt,
+        )
+        store.reservations["old"] = reservation("old", FakeBackendStore.STATUS_CANCELLED, "2026-11-20T10:00:00-03:00")
+        store.reservations["new"] = reservation("new", FakeBackendStore.STATUS_PENDING, "2026-11-20T11:00:00-03:00")
+
+        assertEquals("new", store.toPublicTripDto(trip, viewer).myReservation?.reservationId)
+
+        store.reservations["new"] = reservation("new", FakeBackendStore.STATUS_REJECTED, "2026-11-20T11:00:00-03:00")
+
+        assertEquals("new", store.toPublicTripDto(trip, viewer).myReservation?.reservationId)
+    }
+
+    @Test
     fun `publicar viaje valida fecha futura y punto de encuentro de la sede con fields`() = runBlocking {
         val store = FakeBackendStore()
         val auth = FakeAuthRemoteDataSource(store)

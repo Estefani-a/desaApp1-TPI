@@ -195,6 +195,7 @@ class AuthRepositoriesTest {
         assertNotNull(tokenStore.currentToken())
         assertNotNull(userDao.getCurrentUser())
         val clearsAfterLogin = clearCalls
+        assertEquals(1, notifier.cancelAllCalls)
 
         failDeleteDeviceToken = true
         sessionRepo.logout()
@@ -202,7 +203,7 @@ class AuthRepositoriesTest {
         assertNull(tokenStore.currentToken())
         assertNull(userDao.getCurrentUser())
         assertEquals(clearsAfterLogin + 1, clearCalls)
-        assertEquals(1, notifier.cancelAllCalls)
+        assertEquals(2, notifier.cancelAllCalls)
         assertFalse(sessionRepo.observeIsLoggedIn().first())
     }
 
@@ -223,13 +224,14 @@ class AuthRepositoriesTest {
 
         sessionRepo.login("lfernandez@uade.edu.ar", FakeBackendStore.DEMO_PASSWORD)
         val clearsAfterLogin = clearCalls
+        assertEquals(1, notifier.cancelAllCalls)
         assertTrue(sessionRepo.observeIsLoggedIn().first())
 
         tokenStore.notifyUnauthorized()
         runCurrent()
 
         assertEquals(clearsAfterLogin + 1, clearCalls)
-        assertEquals(1, notifier.cancelAllCalls)
+        assertEquals(2, notifier.cancelAllCalls)
         assertNull(userDao.getCurrentUser())
         assertFalse(sessionRepo.observeIsLoggedIn().first())
     }

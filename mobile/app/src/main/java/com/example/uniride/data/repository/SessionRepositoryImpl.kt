@@ -60,6 +60,7 @@ class SessionRepositoryImpl @Inject constructor(
             val response = remote.login(LoginRequest(email = email, password = password))
             val user = response.user.toDomain()
             localSessionCleaner.clearAll()
+            cancelNotificationsBestEffort()
             userDao.upsert(user.toEntity())
             tokenStore.saveToken(response.accessToken)
             user
@@ -100,12 +101,16 @@ class SessionRepositoryImpl @Inject constructor(
         } catch (_: Exception) {
             // Never crash the application-wide 401 collector.
         }
+        cancelNotificationsBestEffort()
+    }
+
+    private fun cancelNotificationsBestEffort() {
         try {
             pushNotifier.cancelAll()
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // Best-effort notification tray cleanup on logout/401.
+            // Best-effort notification tray cleanup on login/logout/401.
         }
     }
 }

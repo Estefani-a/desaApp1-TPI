@@ -13,36 +13,28 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.core.content.ContextCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.uniride.R
-import com.example.uniride.presentation.common.LocalAppSnackbar
+import com.example.uniride.domain.repository.NotificationPromptReason
 import com.example.uniride.presentation.theme.UniRideTheme
 
 /**
- * Contextual `POST_NOTIFICATIONS` request (RNF08, Android 13+).
+ * Shell-hosted contextual `POST_NOTIFICATIONS` prompt (RNF08, Android 13+).
  *
- * Shown only when the user actually has a reason to receive pushes (after requesting a seat on B5
- * or after publishing a trip on C1), never on launch or login. Declining never blocks any flow,
- * communicates that status remains visible inside the app (CONVENCIONES §7.7), and is persisted
- * at device level so the prompt is not repeated.
+ * Triggered by domain events (requesting a seat in `TripDetailViewModel` or publishing a trip in
+ * `PublishTripViewModel`), never on app launch or login. Declining never blocks any flow, posts
+ * refusal feedback to the shell snackbar (CONVENCIONES §7.7), and is persisted at device level.
  */
 @Composable
 fun NotificationPermissionPrompt(
-    @StringRes rationaleRes: Int,
-    shouldPrompt: Boolean = true,
     viewModel: NotificationPermissionViewModel = hiltViewModel(),
 ) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return
-
-    val context = LocalContext.current
-    val resources = LocalResources.current
-    val appSnackbar = LocalAppSnackbar.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val context = LocalContext.current
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -53,26 +45,38 @@ fun NotificationPermissionPrompt(
         viewModel.effects.collect { effect ->
             when (effect) {
                 NotificationPermissionEffect.LaunchSystemRequest ->
-                    permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                is NotificationPermissionEffect.ShowMessage ->
-                    appSnackbar?.show(resources.getString(effect.messageRes))
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        permissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
             }
         }
     }
 
-    val isGranted = ContextCompat.checkSelfPermission(
-        context,
-        Manifest.permission.POST_NOTIFICATIONS,
-    ) == PackageManager.PERMISSION_GRANTED
+    val reason = state.pendingReason ?: return
+    val needsRuntimePermission = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+        PackageManager.PERMISSION_GRANTED
 
-    if (shouldPrompt && !isGranted && state.hasPrompted == false) {
-        NotificationPermissionDialog(
-            rationaleRes = rationaleRes,
-            onConfirm = { viewModel.onAction(NotificationPermissionAction.Confirm) },
-            onDismiss = { viewModel.onAction(NotificationPermissionAction.Dismiss) },
-        )
+    if (!needsRuntimePermission) {
+        LaunchedEffect(reason) {
+            viewModel.onAction(NotificationPermissionAction.AlreadyGrantedOrNotRequired)
+        }
+        return
     }
+
+    NotificationPermissionDialog(
+        rationaleRes = reason.rationaleRes,
+        onConfirm = { viewModel.onAction(NotificationPermissionAction.Confirm) },
+        onDismiss = { viewModel.onAction(NotificationPermissionAction.Dismiss) },
+    )
 }
+
+@get:StringRes
+private val NotificationPromptReason.rationaleRes: Int
+    get() = when (this) {
+        NotificationPromptReason.SEAT_REQUESTED -> R.string.push_permission_passenger_rationale
+        NotificationPromptReason.TRIP_PUBLISHED -> R.string.push_permission_driver_rationale
+    }
 
 @Composable
 internal fun NotificationPermissionDialog(

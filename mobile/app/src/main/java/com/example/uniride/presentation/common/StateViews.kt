@@ -26,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.uniride.R
+import com.example.uniride.presentation.theme.ButtonShape
 import com.example.uniride.presentation.theme.Dimens
 import com.example.uniride.presentation.theme.UniRideTheme
 
@@ -128,6 +129,7 @@ private fun MessageState(
         if (actionLabel != null && onAction != null) {
             OutlinedButton(
                 onClick = onAction,
+                shape = ButtonShape,
                 modifier = Modifier.padding(top = Dimens.SpaceS),
                 contentPadding = PaddingValues(
                     horizontal = Dimens.SpaceXl,

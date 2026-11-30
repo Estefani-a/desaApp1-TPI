@@ -20,8 +20,9 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 /**
- * A5 Activar cuenta ViewModel (RF01).
- * Handles the `uniride://activate?token=...` deep link and guards the single-use token
+ * A6 Cuenta activada ViewModel (RF01).
+ * Handles the `uniride://activate?token=...` deep link: A6 shows "¡Cuenta activada!" and waits for the
+ * tap on "Ingresar" (the activation already started the session). Guards the single-use token
  * via [SavedStateHandle] so process recreation does not re-submit an already consumed code.
  */
 @HiltViewModel
@@ -61,6 +62,9 @@ class ActivateAccountViewModel @Inject constructor(
     fun onAction(action: ActivateAccountAction) {
         when (action) {
             ActivateAccountAction.Retry -> activate()
+            ActivateAccountAction.Enter -> viewModelScope.launch {
+                _effects.send(ActivateAccountEffect.NavigateToMain)
+            }
         }
     }
 
@@ -71,7 +75,6 @@ class ActivateAccountViewModel @Inject constructor(
                 is ActivateAccountResult.Activated -> {
                     savedStateHandle[ACTIVATED_KEY] = true
                     _uiState.update { it.copy(content = ContentState.Success(Unit)) }
-                    _effects.send(ActivateAccountEffect.NavigateToMain)
                 }
                 ActivateAccountResult.InvalidCode -> {
                     _uiState.update {

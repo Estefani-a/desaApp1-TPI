@@ -10,16 +10,19 @@ import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCas
 import com.example.uniride.presentation.auth.components.messageRes
 import com.example.uniride.presentation.common.messageRes
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
-/** A7 Nueva contraseña ViewModel (RF01). Delegates all validation to [ConfirmPasswordResetUseCase]. */
+/** A9 Nueva contraseña ViewModel (RF01). Delegates all validation to [ConfirmPasswordResetUseCase]. */
 @HiltViewModel
 class ResetPasswordViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
@@ -41,6 +44,9 @@ class ResetPasswordViewModel @Inject constructor(
         started = SharingStarted.WhileSubscribed(5_000),
         initialValue = ResetPasswordUiState(),
     )
+
+    private val _effects = Channel<ResetPasswordEffect>(Channel.BUFFERED)
+    val effects: Flow<ResetPasswordEffect> = _effects.receiveAsFlow()
 
     fun onAction(action: ResetPasswordAction) {
         when (action) {
@@ -64,6 +70,7 @@ class ResetPasswordViewModel @Inject constructor(
                 passwordErrorRes = null,
                 confirmPasswordErrorRes = null,
                 generalErrorRes = null,
+                isLinkInvalid = false,
             )
         }
         viewModelScope.launch {
@@ -74,8 +81,9 @@ class ResetPasswordViewModel @Inject constructor(
                     confirmPassword = current.confirmPassword,
                 )
             ) {
-                ConfirmPasswordResetResult.Confirmed -> formState.update {
-                    it.copy(isSubmitting = false, isSuccess = true)
+                ConfirmPasswordResetResult.Confirmed -> {
+                    formState.update { it.copy(isSubmitting = false) }
+                    _effects.send(ResetPasswordEffect.PasswordUpdated)
                 }
                 is ConfirmPasswordResetResult.Invalid -> {
                     val confirmErrorRes = when {
@@ -93,6 +101,7 @@ class ResetPasswordViewModel @Inject constructor(
                             } else {
                                 null
                             },
+                            isLinkInvalid = result.codeBlank,
                         )
                     }
                 }
@@ -100,6 +109,7 @@ class ResetPasswordViewModel @Inject constructor(
                     it.copy(
                         isSubmitting = false,
                         generalErrorRes = R.string.auth_reset_password_invalid_token,
+                        isLinkInvalid = true,
                     )
                 }
                 ConfirmPasswordResetResult.WeakPassword -> formState.update {

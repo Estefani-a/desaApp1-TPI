@@ -7,15 +7,23 @@ import com.example.uniride.core.result.DataError
 import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
+import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
 import com.example.uniride.domain.usecase.trip.DismissTripRejectionUseCase
 import com.example.uniride.domain.usecase.trip.ObservePendingTripIdsUseCase
+import com.example.uniride.domain.usecase.trip.ObserveRequestCountsUseCase
 import com.example.uniride.domain.usecase.trip.ObserveRejectedTripsUseCase
 import com.example.uniride.domain.usecase.trip.ObserveUpcomingDriverTripsUseCase
 import com.example.uniride.domain.usecase.trip.RefreshMyTripsUseCase
 import com.example.uniride.presentation.common.ContentState
+import com.example.uniride.presentation.common.Greeting
+import com.example.uniride.presentation.common.firstNameOf
 import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalTime
+import javax.inject.Inject
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,27 +34,28 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
- * C1 Inicio del conductor (RF02). The list always comes from the data saved on the phone, so a
- * trip published offline shows up right away, marked as pending. The server is only asked for
- * news (on open and when the connection comes back); if that fails the saved data stays.
+ * Inicio del conductor (RF02, RF04): C1 or, with a published trip, C4/C6. The list always comes
+ * from the data saved on the phone, so a trip published offline shows up right away, marked as
+ * pending. The server is only asked for news (on open and when the connection comes back); if
+ * that fails the saved data stays. The first trip of the list is the one the panel shows.
  */
 @HiltViewModel
 class DriverHomeViewModel @Inject constructor(
-    private val observeUpcomingTrips: ObserveUpcomingDriverTripsUseCase,
+    observeUpcomingTrips: ObserveUpcomingDriverTripsUseCase,
     observeRejectedTrips: ObserveRejectedTripsUseCase,
     observePendingTripIds: ObservePendingTripIdsUseCase,
     observeCampuses: ObserveCampusesUseCase,
+    observeRequestCounts: ObserveRequestCountsUseCase,
+    observeCurrentUser: ObserveCurrentUserUseCase,
+    private val clock: Clock,
     private val observeConnectivity: ObserveConnectivityUseCase,
     private val refreshMyTrips: RefreshMyTripsUseCase,
     private val dismissTripRejection: DismissTripRejectionUseCase,
 ) : ViewModel() {
 
     private val refresh = MutableStateFlow(RefreshStatus())
-    private val promptNotifications = MutableStateFlow(false)
-    private var tripIdsBeforePublish: Set<TripId>? = null
 
     private val _effects = Channel<DriverHomeEffect>(Channel.BUFFERED)
     val effects: Flow<DriverHomeEffect> = _effects.receiveAsFlow()
@@ -56,12 +65,15 @@ class DriverHomeViewModel @Inject constructor(
         observeRejectedTrips(),
         observePendingTripIds(),
         observeCampuses(),
-    ) { trips, rejections, pendingIds, campuses ->
+        observeRequestCounts(),
+    ) { trips, rejections, pendingIds, campuses, requestCounts ->
         DriverHomeContent(
             rejections = rejections,
             trips = trips,
             pendingTripIds = pendingIds,
             campusNames = campuses.associate { it.code to it.name },
+            requestCounts = requestCounts,
+            today = LocalDate.now(clock),
         )
     }
 
@@ -70,29 +82,27 @@ class DriverHomeViewModel @Inject constructor(
         saved,
         observeConnectivity(),
         refresh,
-        promptNotifications,
-    ) { content, isOnline, refreshStatus, shouldPromptNotifications ->
+        observeCurrentUser(),
+    ) { content, isOnline, refreshStatus, user ->
         DriverHomeUiState(
             content = contentFor(content, refreshStatus),
             isOffline = !isOnline,
-            shouldPromptNotifications = shouldPromptNotifications,
+            greeting = Greeting.of(LocalTime.now(clock)),
+            firstName = firstNameOf(user?.profile?.fullName),
+            vehicle = user?.profile?.vehicle,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DriverHomeUiState())
 
     init {
         refresh()
         refreshWhenConnectionReturns()
-        observeNewPublication()
     }
 
     fun onAction(action: DriverHomeAction) {
         when (action) {
             DriverHomeAction.Refresh -> refresh()
-            DriverHomeAction.PublishTrip -> {
-                tripIdsBeforePublish = (uiState.value.content as? ContentState.Success)
-                    ?.data?.trips?.map { it.id }?.toSet().orEmpty()
-                send(DriverHomeEffect.NavigateToPublish)
-            }
+            DriverHomeAction.PublishTrip -> send(DriverHomeEffect.NavigateToPublish)
+            DriverHomeAction.EditVehicle -> send(DriverHomeEffect.NavigateToVehicle)
             is DriverHomeAction.OpenTrip -> send(DriverHomeEffect.NavigateToPanel(action.tripId))
             is DriverHomeAction.DismissRejection -> viewModelScope.launch {
                 dismissTripRejection(TripId(action.tripId))
@@ -127,19 +137,6 @@ class DriverHomeViewModel @Inject constructor(
             observeConnectivity().distinctUntilChanged().collect { isOnline ->
                 if (isOnline && wasOffline) refresh()
                 wasOffline = !isOnline
-            }
-        }
-    }
-
-    /** Triggers the contextual notification prompt only after the driver actually publishes a trip. */
-    private fun observeNewPublication() {
-        viewModelScope.launch {
-            observeUpcomingTrips().collect { trips ->
-                val previousIds = tripIdsBeforePublish ?: return@collect
-                if (trips.any { it.id !in previousIds }) {
-                    tripIdsBeforePublish = null
-                    promptNotifications.value = true
-                }
             }
         }
     }

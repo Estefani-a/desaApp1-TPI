@@ -5,6 +5,7 @@ import androidx.room.Query
 import androidx.room.Transaction
 import androidx.room.Upsert
 import com.example.uniride.data.local.entity.ReservationEntity
+import com.example.uniride.domain.model.ReservationStatus
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -16,6 +17,13 @@ interface ReservationDao {
     /** Newest first. */
     @Query("SELECT * FROM reservations WHERE passengerId = :passengerId ORDER BY reservedAt DESC")
     fun observeByPassenger(passengerId: String): Flow<List<ReservationEntity>>
+
+    /** How many requests are in [status] on each trip, without the ones made by [excludedPassengerId]. */
+    @Query(
+        "SELECT tripId, COUNT(*) AS total FROM reservations " +
+            "WHERE status = :status AND passengerId != :excludedPassengerId GROUP BY tripId",
+    )
+    fun observeCountByTrip(status: ReservationStatus, excludedPassengerId: String): Flow<List<TripRequestCount>>
 
     @Query("SELECT * FROM reservations WHERE reservationId = :reservationId")
     fun observeReservation(reservationId: String): Flow<ReservationEntity?>
@@ -56,3 +64,6 @@ interface ReservationDao {
         upsertAll(reservations.filter { it.reservationId !in pending })
     }
 }
+
+/** Row of [ReservationDao.observeCountByTrip]. */
+data class TripRequestCount(val tripId: String, val total: Int)

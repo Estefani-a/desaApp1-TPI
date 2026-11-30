@@ -128,7 +128,27 @@ class PushTokenSyncManagerTest {
         }
 
     @Test
-    fun `retryTokenSync devuelve RETRY si persiste la falta de red y DONE al recuperar`() = runTest {
+    fun `no programa reintento ante error UNKNOWN`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val session = FakeSessionRepository(initialLoggedIn = true).apply {
+                registerDeviceTokenResult = AppResult.Failure(DataError.UNKNOWN)
+            }
+            var retryCalls = 0
+            val manager = PushTokenSyncManager(
+                sessionRepository = session,
+                tokenProvider = FakeFcmTokenProvider("fcm-token-1"),
+                retryScheduler = DeviceTokenSyncScheduler { retryCalls++ },
+                appScope = backgroundScope,
+            )
+
+            manager.start()
+            runCurrent()
+
+            assertEquals(0, retryCalls)
+        }
+
+    @Test
+    fun `retryTokenSync devuelve RETRY si persiste un error de red`() = runTest {
         val session = FakeSessionRepository(initialLoggedIn = true).apply {
             registerDeviceTokenResult = AppResult.Failure(DataError.TIMEOUT)
         }
@@ -140,8 +160,19 @@ class PushTokenSyncManagerTest {
         )
 
         assertEquals(TokenSyncOutcome.RETRY, manager.retryTokenSync())
+        assertTrue(session.registeredDeviceTokens.isEmpty())
+    }
 
-        session.registerDeviceTokenResult = AppResult.Success(Unit)
+    @Test
+    fun `retryTokenSync devuelve DONE y sube el token cuando vuelve la red`() = runTest {
+        val session = FakeSessionRepository(initialLoggedIn = true)
+        val manager = PushTokenSyncManager(
+            sessionRepository = session,
+            tokenProvider = FakeFcmTokenProvider("fcm-token-retry"),
+            retryScheduler = DeviceTokenSyncScheduler {},
+            appScope = backgroundScope,
+        )
+
         assertEquals(TokenSyncOutcome.DONE, manager.retryTokenSync())
         assertEquals(listOf("fcm-token-retry"), session.registeredDeviceTokens)
     }

@@ -1,9 +1,13 @@
 package com.example.uniride.data.repository
 
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import com.example.uniride.core.result.AppResult
+import com.example.uniride.data.local.entity.ReservationEntity
 import com.example.uniride.core.result.DataError
 import com.example.uniride.data.remote.datasource.FakeBackendStore
 import com.example.uniride.data.remote.datasource.FakeReservationRemoteDataSource
+import com.example.uniride.data.repository.DismissedEndedReservationStore
 import com.example.uniride.domain.model.ReservationId
 import com.example.uniride.domain.model.ReservationRejection
 import com.example.uniride.domain.model.ReservationStatus
@@ -14,16 +18,19 @@ import com.example.uniride.fake.FakeUserDao
 import com.example.uniride.fake.InMemoryPreferencesDataStore
 import com.example.uniride.fake.reservationRow
 import com.example.uniride.fake.userRow
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.IOException
 import java.time.Clock
 import java.time.Instant
 import java.time.ZoneId
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 
 /** [ReservationRepositoryImpl] over fake DAOs and the fake backend of A2. */
 class ReservationRepositoryImplTest {
@@ -35,12 +42,14 @@ class ReservationRepositoryImplTest {
     private val userDao = FakeUserDao(userRow(id = passengerId, withVehicle = false))
     private val scheduler = FakeSyncScheduler()
     private val rejections = ReservationRejectionStore(InMemoryPreferencesDataStore())
+    private val dismissedEnded = DismissedEndedReservationStore(InMemoryPreferencesDataStore())
     private val now = Instant.parse("2026-11-20T21:00:00Z")
     private val repository = ReservationRepositoryImpl(
         reservationDao,
         userDao,
         FakeReservationRemoteDataSource(store),
         rejections,
+        dismissedEnded,
         scheduler,
         Clock.fixed(now, ZoneId.of("America/Argentina/Buenos_Aires")),
     )
@@ -147,5 +156,79 @@ class ReservationRepositoryImplTest {
         repository.dismissRejection(ReservationId("res-1"))
 
         assertTrue(repository.observeRejections().first().isEmpty())
+    }
+
+    @Test
+    fun `una reserva terminada que se descarta queda guardada`() = runTest {
+        val id = ReservationId("res-1")
+
+        repository.dismissEnded(id)
+
+        assertEquals(setOf(id), repository.observeDismissedEnded().first())
+    }
+
+    @Test
+    fun `sin descartes no hay reservas descartadas`() = runTest {
+        assertEquals(emptySet<ReservationId>(), repository.observeDismissedEnded().first())
+    }
+
+    private val brokenDataStore = object : DataStore<Preferences> {
+        override val data: Flow<Preferences> = emptyFlow()
+
+        override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences =
+            throw IOException("disco lleno")
+    }
+
+    private val repositoryWithBrokenStores = ReservationRepositoryImpl(
+        reservationDao,
+        userDao,
+        FakeReservationRemoteDataSource(store),
+        ReservationRejectionStore(brokenDataStore),
+        DismissedEndedReservationStore(brokenDataStore),
+        scheduler,
+        Clock.fixed(now, ZoneId.of("America/Argentina/Buenos_Aires")),
+    )
+
+    @Test
+    fun `si no se puede guardar el descarte devuelve un error y no tira`() = runTest {
+        val result = repositoryWithBrokenStores.dismissEnded(ReservationId("res-1"))
+
+        assertTrue(result is AppResult.Failure)
+    }
+
+    @Test
+    fun `si no se puede borrar el aviso de rechazo devuelve un error y no tira`() = runTest {
+        val result = repositoryWithBrokenStores.dismissRejection(ReservationId("res-1"))
+
+        assertTrue(result is AppResult.Failure)
+    }
+
+    @Test
+    fun `cuenta las solicitudes pendientes de otros por viaje y no la propia`() = runTest {
+        repository.requestSeat(tripId)
+        fun row(id: String, passenger: String, status: ReservationStatus, trip: String = tripId.value) = ReservationEntity(
+            reservationId = id,
+            tripId = trip,
+            passengerId = passenger,
+            passengerName = "Otro P.",
+            passengerRating = null,
+            passengerPhone = null,
+            status = status,
+            reservedAt = now,
+            updatedAt = now,
+            isSync = true,
+        )
+        reservationDao.upsertAll(
+            listOf(
+                row("a", "otro-1", ReservationStatus.PENDIENTE),
+                row("b", "otro-2", ReservationStatus.PENDIENTE),
+                row("c", "otro-3", ReservationStatus.ACEPTADA),
+                row("d", "otro-4", ReservationStatus.PENDIENTE, trip = "otro-viaje"),
+            ),
+        )
+
+        val counts = repository.observePendingRequestCounts().first()
+
+        assertEquals(mapOf(tripId to 2, TripId("otro-viaje") to 1), counts)
     }
 }

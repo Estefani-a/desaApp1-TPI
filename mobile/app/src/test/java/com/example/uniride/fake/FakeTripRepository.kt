@@ -85,9 +85,10 @@ class FakeTripRepository(
 
     override fun observeRejectedTrips(): Flow<Map<TripId, DataError>> = rejectedTrips
 
-    override suspend fun dismissRejection(tripId: TripId) {
+    override suspend fun dismissRejection(tripId: TripId): AppResult<Unit> {
         dismissedRejections += tripId
         rejectedTrips.value = rejectedTrips.value - tripId
+        return AppResult.Success(Unit)
     }
 
     override suspend fun clearLocalData(): AppResult<Unit> {
@@ -101,7 +102,13 @@ class FakeTripRepository(
         return publishResult
     }
 
-    override suspend fun finish(tripId: TripId): AppResult<Unit> = error("No se usa en estos tests")
+    var finishResult: AppResult<Unit> = AppResult.Success(Unit)
+    val finishedTrips = mutableListOf<TripId>()
+
+    override suspend fun finish(tripId: TripId): AppResult<Unit> {
+        finishedTrips += tripId
+        return finishResult
+    }
 
     override suspend fun cancel(tripId: TripId): AppResult<Unit> = error("No se usa en estos tests")
 }

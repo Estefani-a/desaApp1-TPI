@@ -5,10 +5,12 @@ import com.example.uniride.data.push.AndroidPushNotifier
 import com.example.uniride.data.push.DeviceTokenSyncScheduler
 import com.example.uniride.data.push.FcmTokenProvider
 import com.example.uniride.data.push.FirebaseFcmTokenProvider
+import com.example.uniride.data.push.InMemoryNotificationPromptTrigger
 import com.example.uniride.data.push.PushNotifier
 import com.example.uniride.data.push.PushTapIntentFactory
 import com.example.uniride.data.push.WorkManagerDeviceTokenSyncScheduler
 import com.example.uniride.domain.repository.NotificationPermissionRepository
+import com.example.uniride.domain.repository.NotificationPromptTrigger
 import com.example.uniride.presentation.navigation.ActivityPushTapIntentFactory
 import dagger.Binds
 import dagger.Module
@@ -44,4 +46,10 @@ abstract class PushModule {
     abstract fun bindNotificationPermissionRepository(
         impl: NotificationPermissionDataStore,
     ): NotificationPermissionRepository
+
+    @Binds
+    @Singleton
+    abstract fun bindNotificationPromptTrigger(
+        impl: InMemoryNotificationPromptTrigger,
+    ): NotificationPromptTrigger
 }

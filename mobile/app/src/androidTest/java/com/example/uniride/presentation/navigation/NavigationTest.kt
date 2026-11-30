@@ -7,6 +7,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -21,9 +22,12 @@ import com.example.uniride.R
 import com.example.uniride.domain.model.AppMode
 import com.example.uniride.domain.model.PreferredMode
 import com.example.uniride.domain.model.Profile
+import com.example.uniride.domain.model.availableModes
+import com.example.uniride.domain.model.effectiveMode
 import com.example.uniride.presentation.auth.AuthGraphRoute
-import com.example.uniride.presentation.auth.WelcomeRoute
+import com.example.uniride.presentation.auth.LoginRoute
 import com.example.uniride.presentation.home.HomeRoute
+import com.example.uniride.presentation.mytrips.MyTripsRoute
 import com.example.uniride.presentation.theme.UniRideTheme
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -58,8 +62,13 @@ class NavigationTest {
                     navController = navController,
                     // Screens with Hilt ViewModels are swapped because this test has no Hilt
                     passengerHome = { _, _ -> },
-                    driverHome = { _, _ -> },
-                    loginContent = { _, _, _, _, onLoginSuccess ->
+                    driverHome = { _, _, _ -> },
+                    myTripsContent = { mode, _, _, _ ->
+                        // Stands for the tab chosen in Mis viajes: saved state, like the real one
+                        var picked by rememberSaveable { mutableStateOf(false) }
+                        Button(onClick = { picked = true }) { Text(if (picked) PICKED else mode.name) }
+                    },
+                    loginContent = { _, _, _, onLoginSuccess ->
                         Button(onClick = onLoginSuccess) {
                             Text(stringResource(R.string.auth_login_submit))
                         }
@@ -85,8 +94,14 @@ class NavigationTest {
         navController.currentBackStack.value.any { it.destination.hasRoute(route) }
 
     private fun login() {
-        click(R.string.auth_welcome_login_action)
         click(R.string.auth_login_submit)
+    }
+
+    @Test
+    fun sinSesionLaAppArrancaEnElLogin() {
+        start()
+
+        assertTrue(isAt(LoginRoute::class))
     }
 
     @Test
@@ -100,30 +115,56 @@ class NavigationTest {
     }
 
     @Test
-    fun cambiarDeModoVuelveAlInicioConLasPestanasDelModo() {
+    fun cambiarDeModoMantieneLaPestanaYMuestraLosViajesDelModo() {
         start()
         login()
-        // Any tab other than Home works to leave it. Not the feed: it is a real screen with a
-        // Hilt ViewModel, and this test has no Hilt
-        click(R.string.nav_profile)
+        click(R.string.nav_my_trips)
 
         click(R.string.nav_mode_driver)
 
-        assertTrue(isAt(HomeRoute::class))
-        rule.onNodeWithText(rule.activity.getString(R.string.nav_publish)).assertExists()
-        rule.onNodeWithText(rule.activity.getString(R.string.nav_feed)).assertDoesNotExist()
+        assertTrue(isAt(MyTripsRoute::class))
+        rule.onNodeWithText(AppMode.CONDUCTOR.name).assertExists()
+        rule.onNodeWithText(rule.activity.getString(R.string.nav_home)).assertExists()
+        rule.onNodeWithText(rule.activity.getString(R.string.nav_profile)).assertExists()
     }
 
     @Test
-    fun cerrarSesionVuelveALaBienvenidaYLimpiaElAreaPrincipal() {
+    fun enPerfilNoEstaElSelectorDeModo() {
+        start()
+        login()
+
+        click(R.string.nav_profile)
+
+        rule.onNodeWithText(rule.activity.getString(R.string.nav_mode_driver)).assertDoesNotExist()
+    }
+
+    @Test
+    fun cerrarSesionVuelveAlLoginYLimpiaElAreaPrincipal() {
         start()
         login()
         click(R.string.nav_profile)
 
         click(R.string.profile_logout_action)
 
-        assertTrue(isAt(WelcomeRoute::class))
+        assertTrue(isAt(LoginRoute::class))
         assertFalse(inBackStack(MainGraphRoute::class))
+    }
+
+    @Test
+    fun alCerrarSesionLaPestanaElegidaNoLaHeredaElSiguienteUsuario() {
+        start()
+        login()
+        click(R.string.nav_my_trips)
+        rule.onNodeWithText(AppMode.PASAJERO.name).performClick()
+        rule.onNodeWithText(PICKED).assertExists()
+        click(R.string.nav_profile)
+        click(R.string.profile_logout_action)
+        login()
+
+        click(R.string.nav_my_trips)
+
+        rule.onNodeWithText(PICKED).assertDoesNotExist()
+        rule.onNodeWithText(AppMode.PASAJERO.name).assertExists()
     }
 
     @Test
@@ -132,6 +173,10 @@ class NavigationTest {
         login()
 
         rule.onNodeWithText(rule.activity.getString(R.string.nav_mode_driver)).assertDoesNotExist()
-        rule.onNodeWithText(rule.activity.getString(R.string.nav_publish)).assertDoesNotExist()
+        rule.onNodeWithText(rule.activity.getString(R.string.nav_my_trips)).assertExists()
+    }
+
+    private companion object {
+        const val PICKED = "picked"
     }
 }

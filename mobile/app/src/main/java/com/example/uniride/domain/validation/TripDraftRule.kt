@@ -2,7 +2,9 @@ package com.example.uniride.domain.validation
 
 import com.example.uniride.domain.model.Campus
 import com.example.uniride.domain.model.TripDraft
+import java.time.Duration
 import java.time.LocalDateTime
+import java.time.LocalTime
 
 /** A field of the publish form (C2) that is not valid. The screen marks each one. */
 enum class TripDraftError {
@@ -21,6 +23,9 @@ enum class TripDraftError {
     /** The departure is not after now. */
     DEPARTURE_NOT_IN_FUTURE,
 
+    /** The estimated arrival is not after the departure, or is more than [TripDraftRule.MAX_TRIP_HOURS] h later. */
+    INVALID_ARRIVAL,
+
     /** Seats are not between 1 and 4. */
     INVALID_SEATS,
 
@@ -33,14 +38,19 @@ enum class TripDraftError {
  * (docs/API.md §5.4), so the form catches the errors before the server does. The vehicle is
  * not checked here: `TripRepository.publish` does it.
  *
- * One rule is not in the API and is only for the form: the meeting point and the neighborhood
- * are not blank. The estimated arrival is not checked: it is only a time of day, and a night
- * trip may arrive after midnight (leaves 23:30, arrives 00:15), which the server accepts.
+ * Two rules are not in the API and are only for the form: the meeting point and the neighborhood
+ * are not blank, and the estimated arrival is optional but, if loaded, it comes after the
+ * departure and at most [MAX_TRIP_HOURS] h later. The arrival is only a time of day, so a night
+ * trip may cross midnight (leaves 23:30, arrives 00:15): a negative difference is a trip that
+ * arrives the next day.
  */
 object TripDraftRule {
 
     const val MIN_SEATS = 1
     const val MAX_SEATS = 4
+
+    /** The estimated arrival is at most this long after the departure (it may cross midnight). */
+    const val MAX_TRIP_HOURS = 4L
 
     /**
      * @param campus the campus chosen in [draft], or `null` if it was not found
@@ -61,7 +71,20 @@ object TripDraftRule {
         val departure = LocalDateTime.of(draft.schedule.departureDate, draft.schedule.departureTime)
         if (!departure.isAfter(now)) add(TripDraftError.DEPARTURE_NOT_IN_FUTURE)
 
+        val arrival = draft.schedule.estimatedArrivalTime
+        if (arrival != null && !isArrivalValid(draft.schedule.departureTime, arrival)) add(TripDraftError.INVALID_ARRIVAL)
+
         if (draft.totalSeats !in MIN_SEATS..MAX_SEATS) add(TripDraftError.INVALID_SEATS)
         if (draft.contributionPerSeat < 0) add(TripDraftError.NEGATIVE_CONTRIBUTION)
+    }
+
+    /**
+     * 23:00 to 01:00 lasts 2 h and 23:00 to 22:00 lasts 23 h, because a negative difference is
+     * the next day. The trip must last more than 0 and at most [MAX_TRIP_HOURS] h.
+     */
+    private fun isArrivalValid(departure: LocalTime, arrival: LocalTime): Boolean {
+        var duration = Duration.between(departure, arrival)
+        if (duration.isNegative) duration = duration.plusDays(1)
+        return !duration.isZero && duration <= Duration.ofHours(MAX_TRIP_HOURS)
     }
 }

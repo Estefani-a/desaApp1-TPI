@@ -4,7 +4,7 @@ import com.example.uniride.domain.model.AppMode
 import com.example.uniride.domain.model.NotificationType
 import com.example.uniride.domain.model.TripId
 import com.example.uniride.presentation.reservations.DriverPanelRoute
-import com.example.uniride.presentation.reservations.MyTripRoute
+import com.example.uniride.presentation.mytrip.MyTripRoute
 import java.util.UUID
 
 /** Screen that a push opens when it is tapped (docs/API.md §9). */

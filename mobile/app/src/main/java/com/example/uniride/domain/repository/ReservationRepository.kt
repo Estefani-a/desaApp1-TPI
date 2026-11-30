@@ -20,6 +20,12 @@ interface ReservationRepository {
     /** The user's reservation on [tripId]: the active one, or the latest one, or `null`. */
     fun observeMyReservation(tripId: TripId): Flow<Reservation?>
 
+    /**
+     * Requests waiting for the driver's answer, counted by trip: only the ones made by other
+     * students, so for the trips the user drives (C4 Inicio, C9). Trips without any are not listed.
+     */
+    fun observePendingRequestCounts(): Flow<Map<TripId, Int>>
+
     /** The user's reservations as passenger, newest first. */
     fun observeMyReservations(): Flow<List<Reservation>>
 
@@ -32,7 +38,16 @@ interface ReservationRepository {
     /** Changes the server did not accept, with the reason, until the user dismisses them. */
     fun observeRejections(): Flow<Map<ReservationId, ReservationRejection>>
 
-    suspend fun dismissRejection(reservationId: ReservationId)
+    suspend fun dismissRejection(reservationId: ReservationId): AppResult<Unit>
+
+    /**
+     * Reservations that ended for the passenger (rejected, or on a cancelled trip) whose card of
+     * the Inicio was closed with "Buscar otros viajes". They are not offered as the active trip again.
+     */
+    fun observeDismissedEnded(): Flow<Set<ReservationId>>
+
+    /** The passenger closed the card of an ended reservation: it stops being the active trip. */
+    suspend fun dismissEnded(reservationId: ReservationId): AppResult<Unit>
 
     suspend fun refreshTripReservations(tripId: TripId): AppResult<Unit>
 

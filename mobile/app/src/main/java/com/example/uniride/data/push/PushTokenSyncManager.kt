@@ -84,12 +84,12 @@ class PushTokenSyncManager @Inject constructor(
         DataError.NO_CONNECTION,
         DataError.TIMEOUT,
         DataError.SERVER,
-        DataError.UNKNOWN,
         -> true
         DataError.UNAUTHORIZED,
         DataError.NOT_FOUND,
         DataError.CONFLICT,
         DataError.VALIDATION,
+        DataError.UNKNOWN,
         -> false
     }
 }

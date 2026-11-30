@@ -6,7 +6,8 @@ import kotlinx.coroutines.flow.Flow
 /** Mode (passenger or driver) the user chose last, kept between sessions. */
 interface AppModeRepository {
 
-    fun observeAppMode(): Flow<AppMode>
+    /** `null` until the user chooses a mode: the app then starts in the one the profile prefers. */
+    fun observeAppMode(): Flow<AppMode?>
 
     suspend fun setAppMode(mode: AppMode)
 }
