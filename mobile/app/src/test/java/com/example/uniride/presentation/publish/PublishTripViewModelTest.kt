@@ -4,8 +4,11 @@ import app.cash.turbine.test
 import com.example.uniride.R
 import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
+import com.example.uniride.data.push.InMemoryNotificationPromptTrigger
 import com.example.uniride.domain.model.Campus
 import com.example.uniride.domain.model.CampusCode
+import com.example.uniride.domain.repository.NotificationPromptReason
+import com.example.uniride.domain.usecase.push.RequestNotificationPromptUseCase
 import com.example.uniride.domain.model.Direction
 import com.example.uniride.domain.model.PreferredMode
 import com.example.uniride.domain.model.Profile
@@ -23,6 +26,7 @@ import com.example.uniride.fake.FakeTripRepository
 import com.example.uniride.fake.MainDispatcherRule
 import com.example.uniride.fake.sampleUser
 import com.example.uniride.presentation.common.ContentState
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -68,12 +72,15 @@ class PublishTripViewModelTest {
         ),
     )
 
+    private val promptTrigger = InMemoryNotificationPromptTrigger()
+
     private fun viewModel() = PublishTripViewModel(
         observeCampuses = ObserveCampusesUseCase(campuses),
         refreshCampuses = RefreshCampusesUseCase(campuses),
         publishTrip = PublishTripUseCase(trips, campuses, clock),
         observeConnectivity = ObserveConnectivityUseCase(network),
         observeCurrentUser = ObserveCurrentUserUseCase(profiles),
+        requestNotificationPrompt = RequestNotificationPromptUseCase(promptTrigger),
         clock = clock,
     )
 
@@ -475,5 +482,15 @@ class PublishTripViewModelTest {
         val viewModel = collectedViewModel()
 
         assertEquals(Direction.VUELTA, viewModel.uiState.value.form.direction)
+    }
+
+    @Test
+    fun `publicar un viaje dispara el pedido contextual de notificaciones`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = collectedViewModel()
+        viewModel.fillValidForm()
+
+        viewModel.onAction(PublishTripAction.Publish)
+
+        assertEquals(NotificationPromptReason.TRIP_PUBLISHED, promptTrigger.observePending().first())
     }
 }

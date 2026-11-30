@@ -18,10 +18,12 @@ import com.example.uniride.domain.model.TripVehicle
 import com.example.uniride.domain.model.User
 import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.model.publicNameOf
+import com.example.uniride.domain.repository.NotificationPromptReason
 import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.campus.RefreshCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
 import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
+import com.example.uniride.domain.usecase.push.RequestNotificationPromptUseCase
 import com.example.uniride.domain.usecase.trip.PublishTripResult
 import com.example.uniride.domain.usecase.trip.PublishTripUseCase
 import com.example.uniride.domain.validation.TripDraftRule
@@ -63,6 +65,7 @@ class PublishTripViewModel @Inject constructor(
     private val publishTrip: PublishTripUseCase,
     private val observeConnectivity: ObserveConnectivityUseCase,
     private val observeCurrentUser: ObserveCurrentUserUseCase,
+    private val requestNotificationPrompt: RequestNotificationPromptUseCase,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -193,11 +196,14 @@ class PublishTripViewModel @Inject constructor(
             // Whether it can be sent now is decided when the driver taps, not when it is saved
             val isOnline = observeConnectivity().first()
             when (val result = publishTrip(draft)) {
-                is PublishTripResult.Published -> _effects.send(
-                    PublishTripEffect.Published(
-                        if (isOnline) R.string.publish_success else R.string.publish_success_offline,
-                    ),
-                )
+                is PublishTripResult.Published -> {
+                    requestNotificationPrompt(NotificationPromptReason.TRIP_PUBLISHED)
+                    _effects.send(
+                        PublishTripEffect.Published(
+                            if (isOnline) R.string.publish_success else R.string.publish_success_offline,
+                        ),
+                    )
+                }
                 is PublishTripResult.Invalid -> {
                     // Back to the form, where the fields are marked
                     val errors = result.errors.associate { it.field to it.messageRes }

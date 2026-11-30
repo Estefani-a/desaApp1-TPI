@@ -8,8 +8,10 @@ import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
 import com.example.uniride.domain.model.ReservationRejection
 import com.example.uniride.domain.model.TripId
+import com.example.uniride.domain.repository.NotificationPromptReason
 import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
+import com.example.uniride.domain.usecase.push.RequestNotificationPromptUseCase
 import com.example.uniride.domain.usecase.reservation.CancelReservationUseCase
 import com.example.uniride.domain.usecase.reservation.DismissReservationRejectionUseCase
 import com.example.uniride.domain.usecase.reservation.ObserveTripDetailUseCase
@@ -56,6 +58,7 @@ class TripDetailViewModel @Inject constructor(
     private val requestSeat: RequestSeatUseCase,
     private val cancelReservation: CancelReservationUseCase,
     private val dismissRejection: DismissReservationRejectionUseCase,
+    private val requestNotificationPrompt: RequestNotificationPromptUseCase,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -124,12 +127,14 @@ class TripDetailViewModel @Inject constructor(
      */
     private suspend fun requestSeat() {
         when (val result = requestSeat(tripId)) {
-            is RequestSeatResult.Requested ->
+            is RequestSeatResult.Requested -> {
+                requestNotificationPrompt(NotificationPromptReason.SEAT_REQUESTED)
                 if (observeConnectivity().first()) {
                     send(TripDetailEffect.NavigateToHome)
                 } else {
                     send(TripDetailEffect.ShowMessage(R.string.detail_request_saved_offline))
                 }
+            }
             is RequestSeatResult.NotAllowed ->
                 if (result.reason == SeatRequestDecision.NO_SEATS) {
                     form.update { it.copy(noSeatsFound = true) }

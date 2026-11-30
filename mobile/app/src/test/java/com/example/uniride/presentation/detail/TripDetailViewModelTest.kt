@@ -9,8 +9,11 @@ import com.example.uniride.domain.model.DomainFixtures.PASSENGER_ID
 import com.example.uniride.domain.model.DomainFixtures.TRIP_ID
 import com.example.uniride.domain.model.DomainFixtures.reservation
 import com.example.uniride.domain.model.DomainFixtures.trip
+import com.example.uniride.data.push.InMemoryNotificationPromptTrigger
 import com.example.uniride.domain.model.Campus
 import com.example.uniride.domain.model.CampusCode
+import com.example.uniride.domain.repository.NotificationPromptReason
+import com.example.uniride.domain.usecase.push.RequestNotificationPromptUseCase
 import com.example.uniride.domain.model.PreferredMode
 import com.example.uniride.domain.model.Profile
 import com.example.uniride.domain.model.ReservationId
@@ -33,6 +36,7 @@ import com.example.uniride.fake.FakeReservationRepository
 import com.example.uniride.fake.FakeTripRepository
 import com.example.uniride.fake.MainDispatcherRule
 import com.example.uniride.presentation.common.ContentState
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
@@ -68,6 +72,7 @@ class TripDetailViewModelTest {
     private val campuses = FakeCampusRepository().apply {
         campuses.value = listOf(Campus(CampusCode("MONSERRAT"), "Sede Monserrat", emptyList()))
     }
+    private val promptTrigger = InMemoryNotificationPromptTrigger()
 
     private fun TestScope.viewModel(): TripDetailViewModel {
         val viewModel = TripDetailViewModel(
@@ -79,6 +84,7 @@ class TripDetailViewModelTest {
             requestSeat = RequestSeatUseCase(trips, reservations, profiles, clock),
             cancelReservation = CancelReservationUseCase(trips, reservations, clock),
             dismissRejection = DismissReservationRejectionUseCase(reservations),
+            requestNotificationPrompt = RequestNotificationPromptUseCase(promptTrigger),
             clock = clock,
         )
         // uiState is WhileSubscribed: someone has to collect it, like the screen does
@@ -297,5 +303,14 @@ class TripDetailViewModelTest {
 
         assertTrue(viewModel.uiState.value.isOffline)
         assertEquals(TRIP_ID, viewModel.detail().trip.id)
+    }
+
+    @Test
+    fun `confirmar solicitud dispara el pedido contextual de notificaciones`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+
+        viewModel.onAction(TripDetailAction.ConfirmRequest)
+
+        assertEquals(NotificationPromptReason.SEAT_REQUESTED, promptTrigger.observePending().first())
     }
 }
