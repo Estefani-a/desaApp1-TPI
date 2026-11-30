@@ -44,6 +44,7 @@ import com.example.uniride.presentation.mytrips.DefaultMyTripsContent
 import com.example.uniride.presentation.mytrips.MyTripsContent
 import com.example.uniride.presentation.profile.DefaultProfileContent
 import com.example.uniride.presentation.profile.ProfileContent
+import com.example.uniride.presentation.push.NotificationPermissionPrompt
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.emptyFlow
 
@@ -85,6 +86,9 @@ fun UniRideAppRoute(
         navController = navController,
         messages = viewModel.messages,
     )
+
+    // Contextual POST_NOTIFICATIONS prompt (RNF08), driven by domain events after seat request or trip publish
+    NotificationPermissionPrompt()
 
     // Here, after the NavHost: a push read while the session loaded waits until the graph exists
     LaunchedEffect(state.pendingPush) {
