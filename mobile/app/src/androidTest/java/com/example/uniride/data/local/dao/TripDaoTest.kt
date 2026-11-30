@@ -3,6 +3,7 @@ package com.example.uniride.data.local.dao
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.example.uniride.data.local.database.UniRideDatabase
 import com.example.uniride.domain.model.Direction
+import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.model.TripStatus
 import java.time.LocalDate
 import java.time.LocalTime
@@ -148,6 +149,29 @@ class TripDaoTest {
         dao.replaceCatalog(listOf(tripEntity(id = "nuevo")), full = true, userId = "yo", keepTripIds = setOf("ajeno"))
 
         assertEquals(setOf("nuevo", "pendiente", "reservado", "ajeno"), dao.getAll().map { it.tripId }.toSet())
+    }
+
+    @Test
+    fun `replaceCatalog completo conserva los viajes con una reserva cancelada o rechazada y los que maneja el usuario`() = runTest {
+        database.reservationDao().upsert(
+            reservationEntity(id = "r1", tripId = "cancelado", passengerId = "yo", status = ReservationStatus.CANCELADA),
+        )
+        database.reservationDao().upsert(
+            reservationEntity(id = "r2", tripId = "rechazado", passengerId = "yo", status = ReservationStatus.RECHAZADA),
+        )
+        database.reservationDao().upsert(reservationEntity(id = "r3", tripId = "de-otro", passengerId = "otro"))
+        dao.upsertAll(
+            listOf(
+                tripEntity(id = "cancelado", status = TripStatus.CANCELADO),
+                tripEntity(id = "rechazado"),
+                tripEntity(id = "propio", driverId = "yo", status = TripStatus.FINALIZADO),
+                tripEntity(id = "de-otro"),
+            ),
+        )
+
+        dao.replaceCatalog(listOf(tripEntity(id = "nuevo")), full = true, userId = "yo", keepTripIds = emptySet())
+
+        assertEquals(setOf("nuevo", "cancelado", "rechazado", "propio"), dao.getAll().map { it.tripId }.toSet())
     }
 
     @Test

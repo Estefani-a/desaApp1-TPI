@@ -114,6 +114,7 @@ fun PassengerHomeRoute(
         onOpenTrip = onOpenTrip,
         modifier = modifier,
         activeTrip = content?.let { activeTripSlot(it, state.isCancelling, viewModel::onAction) },
+        onRefresh = { viewModel.onAction(PassengerHomeAction.Refresh) },
     )
     if (state.isConfirmingCancel && content != null) {
         CancelRequestDialog(

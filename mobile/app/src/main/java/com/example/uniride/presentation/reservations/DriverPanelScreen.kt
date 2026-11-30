@@ -60,7 +60,7 @@ fun DriverPanelEffects(
     viewModel: DriverPanelViewModel,
     snackbarHostState: SnackbarHostState,
     onOpenTrip: (tripId: String) -> Unit,
-    onFinished: () -> Unit,
+    onTripClosed: () -> Unit,
 ) {
     val appSnackbar = LocalAppSnackbar.current
     val resources = LocalResources.current
@@ -76,7 +76,7 @@ fun DriverPanelEffects(
             when (effect) {
                 is DriverPanelEffect.NavigateToTrip -> onOpenTrip(effect.tripId)
                 is DriverPanelEffect.ShowMessage -> say(effect.messageRes)
-                DriverPanelEffect.TripFinished -> onFinished()
+                DriverPanelEffect.TripFinished, DriverPanelEffect.TripCancelled -> onTripClosed()
                 is DriverPanelEffect.Dial -> if (!context.openDialer(effect.phone)) say(R.string.passenger_home_no_app)
                 is DriverPanelEffect.OpenWhatsApp -> if (!context.openWhatsApp(effect.phone)) say(R.string.passenger_home_no_app)
             }
@@ -97,7 +97,7 @@ fun DriverPanelRoute(
     val snackbarHostState = remember { SnackbarHostState() }
 
     // The trip is over: back to where the driver came from, where the snackbar says it
-    DriverPanelEffects(viewModel, snackbarHostState, onOpenTrip = onOpenTrip, onFinished = onBack)
+    DriverPanelEffects(viewModel, snackbarHostState, onOpenTrip = onOpenTrip, onTripClosed = onBack)
 
     DriverPanelScreen(
         state = state,
@@ -217,6 +217,7 @@ private fun previewState(
     profileId: String? = null,
     rejectingId: String? = null,
     isConfirmingFinish: Boolean = false,
+    isConfirmingCancel: Boolean = false,
 ) = DriverPanelUiState(
     content = ContentState.Success(panel),
     isOffline = isOffline,
@@ -224,6 +225,7 @@ private fun previewState(
     profileId = profileId,
     rejectingId = rejectingId,
     isConfirmingFinish = isConfirmingFinish,
+    isConfirmingCancel = isConfirmingCancel,
 )
 
 @Composable
@@ -262,6 +264,11 @@ private fun DriverPanelFullPreview() = PreviewScreen(previewState(previewFullPan
 @Preview(showBackground = true, heightDp = 780)
 @Composable
 private fun DriverPanelFinishPreview() = PreviewScreen(previewState(previewFullPanel, isConfirmingFinish = true))
+
+/** Menu ⋮ del viaje: confirmar la cancelación. */
+@Preview(showBackground = true, heightDp = 780)
+@Composable
+private fun DriverPanelCancelPreview() = PreviewScreen(previewState(previewPanel, isConfirmingCancel = true))
 
 @Preview(showBackground = true)
 @Composable

@@ -7,6 +7,7 @@ import com.example.uniride.domain.model.TripDraft
 import com.example.uniride.domain.model.TripFilters
 import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.repository.TripRepository
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -110,5 +111,15 @@ class FakeTripRepository(
         return finishResult
     }
 
-    override suspend fun cancel(tripId: TripId): AppResult<Unit> = error("No se usa en estos tests")
+    var cancelResult: AppResult<Unit> = AppResult.Success(Unit)
+    val cancelledTrips = mutableListOf<TripId>()
+
+    /** If set, [cancel] waits for it: lets a test tap again while the first cancel is running. */
+    var cancelGate: CompletableDeferred<Unit>? = null
+
+    override suspend fun cancel(tripId: TripId): AppResult<Unit> {
+        cancelledTrips += tripId
+        cancelGate?.await()
+        return cancelResult
+    }
 }

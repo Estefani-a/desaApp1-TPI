@@ -17,6 +17,7 @@ import com.example.uniride.domain.usecase.reservation.ObserveDriverPanelUseCase
 import com.example.uniride.domain.usecase.reservation.RefreshDriverPanelUseCase
 import com.example.uniride.domain.usecase.reservation.ReservationChangeResult
 import com.example.uniride.domain.usecase.reservation.RespondToRequestUseCase
+import com.example.uniride.domain.usecase.trip.CancelTripUseCase
 import com.example.uniride.domain.usecase.trip.FinishTripUseCase
 import com.example.uniride.presentation.common.AppMessages
 import com.example.uniride.presentation.common.ContentState
@@ -57,6 +58,7 @@ class DriverPanelViewModel @AssistedInject constructor(
     private val refreshDriverPanel: RefreshDriverPanelUseCase,
     private val respondToRequest: RespondToRequestUseCase,
     private val finishTrip: FinishTripUseCase,
+    private val cancelTrip: CancelTripUseCase,
     private val dismissRejection: DismissReservationRejectionUseCase,
     private val appMessages: AppMessages,
 ) : ViewModel() {
@@ -96,6 +98,8 @@ class DriverPanelViewModel @AssistedInject constructor(
             rejectingId = overlay.rejectingId,
             isConfirmingFinish = overlay.isConfirmingFinish,
             isFinishing = overlay.isFinishing,
+            isConfirmingCancel = overlay.isConfirmingCancel,
+            isCancelling = overlay.isCancelling,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DriverPanelUiState())
 
@@ -121,6 +125,9 @@ class DriverPanelViewModel @AssistedInject constructor(
             DriverPanelAction.AskFinish -> overlays.update { it.copy(isConfirmingFinish = true) }
             DriverPanelAction.DismissFinish -> overlays.update { it.copy(isConfirmingFinish = false) }
             DriverPanelAction.ConfirmFinish -> finish()
+            DriverPanelAction.AskCancel -> askCancel()
+            DriverPanelAction.DismissCancel -> overlays.update { it.copy(isConfirmingCancel = false) }
+            DriverPanelAction.ConfirmCancel -> cancel()
             is DriverPanelAction.Call -> contactPhone(action.reservationId)?.let { send(DriverPanelEffect.Dial(it)) }
             is DriverPanelAction.Message ->
                 contactPhone(action.reservationId)?.let { send(DriverPanelEffect.OpenWhatsApp(it)) }
@@ -160,6 +167,49 @@ class DriverPanelViewModel @AssistedInject constructor(
                 }
             } finally {
                 overlays.update { it.copy(isFinishing = false) }
+            }
+        }
+    }
+
+    /** The menu only offers it while the trip can be cancelled; the dialog follows the same rule. */
+    private fun askCancel() {
+        val panel = (uiState.value.content as? ContentState.Success)?.data ?: return
+        if (!panel.canBeCancelled || overlays.value.isCancelling) return
+        overlays.update { it.copy(isConfirmingCancel = true) }
+    }
+
+    /** Online only, like finishing: the server decides and cancels the reservations with the trip. */
+    private fun cancel() {
+        if (overlays.value.isCancelling) return
+        // The dialog may have been open while the trip left or changed
+        val panel = (uiState.value.content as? ContentState.Success)?.data
+        if (panel?.canBeCancelled != true) {
+            overlays.update { it.copy(isConfirmingCancel = false) }
+            send(DriverPanelEffect.ShowMessage(R.string.driver_panel_cancel_not_allowed))
+            return
+        }
+        overlays.update { it.copy(isConfirmingCancel = false, isCancelling = true) }
+        viewModelScope.launch {
+            try {
+                when (val result = cancelTrip(tripId)) {
+                    is AppResult.Success -> {
+                        // To the shell, like finishing: the cancelled trip leaves the Inicio and this
+                        // ViewModel is replaced before an effect would be read
+                        appMessages.post(R.string.driver_panel_cancelled)
+                        send(DriverPanelEffect.TripCancelled)
+                    }
+                    is AppResult.Failure -> {
+                        // 409 INVALID_STATUS_TRANSITION: the trip is already finished
+                        val message = if (result.error == DataError.CONFLICT) {
+                            R.string.driver_panel_cancel_not_allowed
+                        } else {
+                            result.error.messageRes()
+                        }
+                        send(DriverPanelEffect.ShowMessage(message))
+                    }
+                }
+            } finally {
+                overlays.update { it.copy(isCancelling = false) }
             }
         }
     }
@@ -226,6 +276,8 @@ class DriverPanelViewModel @AssistedInject constructor(
         val rejectingId: String? = null,
         val isConfirmingFinish: Boolean = false,
         val isFinishing: Boolean = false,
+        val isConfirmingCancel: Boolean = false,
+        val isCancelling: Boolean = false,
     )
 
     private data class RefreshStatus(
