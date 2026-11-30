@@ -158,11 +158,11 @@ Las reglas completas de las dos partes están en [`docs/CONVENCIONES.md`](docs/C
 
 ### RF01 · Autenticación institucional y perfil (Manu)
 
-- **Registro y validaciones.** Pantallas **A1 Bienvenida** y **A3 Registro**: solo acepta correos `@uade.edu.ar`, exige contraseña de al menos 8 caracteres con letra y número (hasta 72 bytes UTF-8, tope de BCrypt), teléfono válido y, si el modo elegido es Conductor, datos completos del vehículo con patente normalizada. Las mismas reglas se validan en la app y en el servidor.
-- **Activación por correo y deep link.** Al registrarse la cuenta queda `PENDIENTE` y pasa a **A4 Revisá tu correo** (con opción de reenviar el enlace). El backend envía el correo post-commit (`AFTER_COMMIT`) con un enlace de un solo uso válido por 24 horas (`/api/v1/links/activate?token=...`) que redirige a `uniride://activate?token=...` (**A5 Activar cuenta**), activa la cuenta e inicia sesión automáticamente.
-- **Login y recuperación de contraseña.** **A2 Login** valida dominio y distingue credenciales incorrectas de cuenta todavía sin activar (ofreciendo ir directo a reenviar la activación). **A6 Recuperar contraseña** responde de forma idéntica exista o no el correo y envía un enlace de un solo uso válido por 1 hora (`/api/v1/links/reset-password?token=...` → `uniride://reset-password?token=...`, **A7 Nueva contraseña**).
-- **Sesión segura.** El JWT (HS256) se guarda solo en `SessionTokenStore` (Keystore + Tink) y el arranque es automático si hay sesión. Ante un `401` en cualquier pedido o al cerrar sesión, se limpia el token, Room (`clearAllTables`) y las preferencias, y el shell vuelve a Bienvenida. Al iniciar sesión o activar otra cuenta también se limpia cualquier estado local previo.
-- **Perfil y modo sin conexión.** **D1 Perfil** lee el usuario guardado en Room (funciona offline con banner de sin conexión), refresca en segundo plano conservando ediciones sin guardar, permite editar datos personales, modo habitual y vehículo, y cerrar sesión previa confirmación (incluyendo baja best-effort del token FCM en `DELETE /users/me/device-token`).
+- **Registro y validaciones.** Pantallas **A3 y A4 Registro** en dos pasos (datos de acceso y perfil): solo acepta correos `@uade.edu.ar`, exige contraseña de al menos 8 caracteres con letra y número (hasta 72 bytes UTF-8, tope de BCrypt) con checklist en vivo, teléfono válido y, si el modo elegido es Conductor, datos completos del vehículo con patente normalizada. Las mismas reglas se validan en la app y en el servidor.
+- **Activación por correo y deep link.** Al registrarse la cuenta queda `PENDIENTE` y pasa a **A5 Verificá tu correo** (con cuenta regresiva para reenviar el enlace). El backend envía el correo post-commit (`AFTER_COMMIT`) con un enlace de un solo uso válido por 24 horas (`/api/v1/links/activate?token=...`) que redirige a `uniride://activate?token=...` (**A6 Cuenta activada**), activa la cuenta e inicia sesión automáticamente.
+- **Login y recuperación de contraseña.** **A1 Splash** decide el inicio según haya sesión; sin sesión abre **A2 Login**, que valida dominio y distingue credenciales incorrectas de cuenta todavía sin activar (ofreciendo reenviar la activación directo hacia A5). **A7/A8 Recuperar contraseña** responde de forma idéntica exista o no el correo y envía un enlace de un solo uso válido por 1 hora (`/api/v1/links/reset-password?token=...` → `uniride://reset-password?token=...`, **A9 Nueva contraseña**).
+- **Sesión segura.** El JWT (HS256) se guarda solo en `SessionTokenStore` (Keystore + Tink) y el arranque es automático si hay sesión. Ante un `401` en cualquier pedido o al cerrar sesión, se limpia el token, Room (`clearAllTables`), las preferencias de sesión y las notificaciones pendientes, y el shell vuelve a Login. Al iniciar sesión o activar otra cuenta también se limpia cualquier estado local previo.
+- **Perfil y modo sin conexión.** **D1 Perfil** lee el usuario guardado en Room (funciona offline con banner de sin conexión), refresca en segundo plano, deriva la edición de datos personales, modo habitual y vehículo a **D2 Editar perfil** y permite cerrar sesión desde **D3** previa confirmación (incluyendo baja best-effort del token FCM en `DELETE /users/me/device-token`).
 
 ### RF02 · Publicación de viaje y sincronización (Estefanía)
 
@@ -185,6 +185,7 @@ Feed de viajes filtrable por sede, sentido, fecha y turno. Recuerda los últimos
 - **Datos de contacto.** La patente y los teléfonos solo se muestran entre el conductor y los pasajeros con reserva aceptada (RNF07): el backend no los manda a nadie más.
 - **Vacantes.** Aceptar una solicitud descuenta la vacante en la misma transacción, con bloqueo, así dos aceptaciones simultáneas no dejan el viaje con plazas negativas. Sin vacantes, el servidor responde `409 NO_SEATS_AVAILABLE`.
 - **Sin conexión.** Pedir, aceptar, rechazar y cancelar funcionan offline y se mandan al volver la red. Si el servidor rechaza el cambio (por ejemplo, se llenó el viaje mientras tanto), la pantalla dice por qué y vuelve al estado real. El viaje confirmado se puede consultar sin conexión.
+- **Notificaciones push (FCM).** El backend envía mensajes data-only post-commit ante nueva solicitud, aceptación y rechazo (`Firebase Admin SDK`, con fallback en modo log si no hay credenciales). La app sincroniza el token FCM con reintento vía WorkManager, pide el permiso `POST_NOTIFICATIONS` una sola vez en contexto (al solicitar un asiento o publicar un viaje, RNF08), refresca Room al recibir una push y al tocarla abre C4 Panel del conductor o B6 Mi viaje.
 
 ---
 
@@ -204,7 +205,7 @@ Feed de viajes filtrable por sede, sentido, fecha y turno. Recuerda los últimos
 <!-- Completar al cerrar D6 con lo que efectivamente quedó afuera. -->
 
 - **Calificación mutua y bandeja de notificaciones** (alcances 7 y 8): no se implementan. La calificación que se muestra viene de los datos de prueba.
-- **Notificaciones push con FCM:** <!-- Manu y Gustavo: actualizar cuando se sepa si llegan. --> sin ellas, el pasajero ve el estado de su solicitud cuando abre la app o actualiza la pantalla.
+- **Credenciales de Firebase para push reales:** el envío y la recepción con FCM están implementados de punta a punta, pero las credenciales (`FIREBASE_CREDENTIALS_PATH` en el backend y `mobile/app/google-services.json` en la app) no se suben al repositorio por seguridad. Sin ellas, el backend registra los envíos en modo log, la app compila y funciona con normalidad y el estado actualizado se ve al abrir o refrescar la pantalla.
 - **Ubicación** para sugerir el punto de partida: no se implementa; el punto se elige a mano.
 - **Paquete `com.example.uniride`:** alcanza para el TP, pero Google Play no lo acepta.
 
