@@ -1,6 +1,9 @@
 package com.example.uniride.presentation.navigation
 
 import app.cash.turbine.test
+import com.example.uniride.R
+import com.example.uniride.core.result.AppResult
+import com.example.uniride.core.result.DataError
 import com.example.uniride.data.datastore.AppModeDataStore
 import com.example.uniride.domain.model.AppMode
 import com.example.uniride.domain.model.PreferredMode
@@ -9,21 +12,24 @@ import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.model.User
 import com.example.uniride.domain.model.UserId
 import com.example.uniride.domain.model.Vehicle
-import com.example.uniride.domain.usecase.mode.ObserveAppModeUseCase
-import com.example.uniride.domain.usecase.mode.SetAppModeUseCase
 import com.example.uniride.domain.usecase.auth.ObserveIsLoggedInUseCase
+import com.example.uniride.domain.usecase.mode.ObserveCurrentAppModeUseCase
+import com.example.uniride.domain.usecase.mode.SetAppModeUseCase
 import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
+import com.example.uniride.domain.usecase.profile.RefreshProfileUseCase
 import com.example.uniride.fake.FakeProfileRepository
 import com.example.uniride.fake.FakeSessionRepository
 import com.example.uniride.fake.InMemoryPreferencesDataStore
 import com.example.uniride.fake.MainDispatcherRule
+import com.example.uniride.presentation.common.AppMessages
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
-import org.junit.Assert.assertEquals
-import org.junit.Rule
-import org.junit.Test
 
 /** Shell of the app (G3): session, mode selector and the modes the profile allows. */
 class AppViewModelTest {
@@ -34,6 +40,7 @@ class AppViewModelTest {
     private val session = FakeSessionRepository()
     private val profiles = FakeProfileRepository()
     private val appModes = AppModeDataStore(InMemoryPreferencesDataStore())
+    private val appMessages = AppMessages()
 
     private fun user(preferredMode: PreferredMode, withVehicle: Boolean) = User(
         id = UserId("user-1"),
@@ -52,8 +59,10 @@ class AppViewModelTest {
         val viewModel = AppViewModel(
             observeIsLoggedIn = ObserveIsLoggedInUseCase(session),
             observeCurrentUser = ObserveCurrentUserUseCase(profiles),
-            observeAppMode = ObserveAppModeUseCase(appModes),
+            observeCurrentAppMode = ObserveCurrentAppModeUseCase(appModes, profiles),
+            refreshProfile = RefreshProfileUseCase(profiles),
             setAppMode = SetAppModeUseCase(appModes),
+            appMessages = appMessages,
         )
         // uiState is WhileSubscribed: someone has to collect it, like the screen does
         backgroundScope.launch(mainDispatcherRule.testDispatcher) { viewModel.uiState.collect {} }
@@ -68,8 +77,64 @@ class AppViewModelTest {
     @Test
     fun `con sesion arranca adentro`() = runTest(mainDispatcherRule.testDispatcher) {
         session.login(EMAIL, PASSWORD)
+        profiles.currentUser.value = user(PreferredMode.PASAJERO, withVehicle = false)
 
         assertEquals(SessionStatus.LOGGED_IN, viewModel().uiState.value.session)
+    }
+
+    @Test
+    fun `con sesion pero sin perfil ni modo elegido espera en lugar de arrancar como pasajero`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            session.login(EMAIL, PASSWORD)
+
+            assertEquals(SessionStatus.LOADING, viewModel().uiState.value.session)
+        }
+
+    @Test
+    fun `con sesion sin perfil el shell pide el perfil una vez`() = runTest(mainDispatcherRule.testDispatcher) {
+        session.login(EMAIL, PASSWORD)
+
+        viewModel()
+
+        assertEquals(1, profiles.refreshCalls)
+    }
+
+    @Test
+    fun `si el perfil no se puede traer el shell sigue como pasajero y no queda en el splash`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            session.login(EMAIL, PASSWORD)
+            profiles.refreshResult = AppResult.Failure(DataError.NO_CONNECTION)
+
+            val state = viewModel().uiState.value
+
+            assertEquals(SessionStatus.LOGGED_IN, state.session)
+            assertEquals(AppMode.PASAJERO, state.appMode)
+            assertEquals(setOf(AppMode.PASAJERO), state.availableModes)
+        }
+
+    @Test
+    fun `un null pasajero del perfil no devuelve al splash ni cambia el modo`() = runTest(mainDispatcherRule.testDispatcher) {
+        session.login(EMAIL, PASSWORD)
+        profiles.currentUser.value = user(PreferredMode.CONDUCTOR, withVehicle = true)
+        val viewModel = viewModel()
+        assertEquals(AppMode.CONDUCTOR, viewModel.uiState.value.appMode)
+
+        profiles.currentUser.value = null
+
+        assertEquals(SessionStatus.LOGGED_IN, viewModel.uiState.value.session)
+        assertEquals(AppMode.CONDUCTOR, viewModel.uiState.value.appMode)
+        assertEquals(0, profiles.refreshCalls)
+    }
+
+    @Test
+    fun `con sesion y un modo elegido no espera al perfil`() = runTest(mainDispatcherRule.testDispatcher) {
+        session.login(EMAIL, PASSWORD)
+        appModes.setAppMode(AppMode.CONDUCTOR)
+
+        val state = viewModel().uiState.value
+
+        assertEquals(SessionStatus.LOGGED_IN, state.session)
+        assertEquals(AppMode.CONDUCTOR, state.appMode)
     }
 
     @Test
@@ -104,10 +169,46 @@ class AppViewModelTest {
     }
 
     @Test
-    fun `un conductor con vehiculo arranca como conductor`() = runTest(mainDispatcherRule.testDispatcher) {
+    fun `un conductor con vehiculo que nunca eligio arranca como conductor`() = runTest(mainDispatcherRule.testDispatcher) {
         profiles.currentUser.value = user(PreferredMode.CONDUCTOR, withVehicle = true)
 
         assertEquals(AppMode.CONDUCTOR, viewModel().uiState.value.appMode)
+    }
+
+    @Test
+    fun `un conductor que eligio pasajero se queda como pasajero`() = runTest(mainDispatcherRule.testDispatcher) {
+        profiles.currentUser.value = user(PreferredMode.CONDUCTOR, withVehicle = true)
+        appModes.setAppMode(AppMode.PASAJERO)
+
+        assertEquals(AppMode.PASAJERO, viewModel().uiState.value.appMode)
+    }
+
+    @Test
+    fun `un conductor con vehiculo ve el selector y puede volver a pasajero`() = runTest(mainDispatcherRule.testDispatcher) {
+        profiles.currentUser.value = user(PreferredMode.CONDUCTOR, withVehicle = true)
+        val viewModel = viewModel()
+        assertEquals(AppMode.entries.toSet(), viewModel.uiState.value.availableModes)
+
+        viewModel.onAction(AppAction.ChangeMode(AppMode.PASAJERO))
+
+        assertEquals(AppMode.PASAJERO, viewModel.uiState.value.appMode)
+    }
+
+    @Test
+    fun `conoce el nombre del usuario para las iniciales de perfil`() = runTest(mainDispatcherRule.testDispatcher) {
+        session.login(EMAIL, PASSWORD)
+        profiles.currentUser.value = user(PreferredMode.PASAJERO, withVehicle = false)
+
+        assertEquals("Lucía Fernández", viewModel().uiState.value.userName)
+    }
+
+    @Test
+    fun `los mensajes que publican los ViewModels llegan al shell`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+
+        appMessages.post(R.string.driver_panel_finished)
+
+        assertEquals(R.string.driver_panel_finished, viewModel.messages.first())
     }
 
     @Test
@@ -164,7 +265,8 @@ class AppViewModelTest {
         viewModel.onAction(AppAction.OpenFromPush(DRIVER_PANEL))
 
         assertEquals(DRIVER_PANEL, viewModel.uiState.value.pendingPush)
-        assertEquals(AppMode.PASAJERO, appModes.observeAppMode().first())
+        // The mode was not changed: nothing was saved
+        assertNull(appModes.observeAppMode().first())
     }
 
     @Test
@@ -179,6 +281,7 @@ class AppViewModelTest {
     @Test
     fun `cuando el shell abre la push deja de estar pendiente`() = runTest(mainDispatcherRule.testDispatcher) {
         session.login(EMAIL, PASSWORD)
+        profiles.currentUser.value = user(PreferredMode.PASAJERO, withVehicle = false)
         val viewModel = viewModel()
         viewModel.onAction(AppAction.OpenFromPush(MY_TRIP))
 

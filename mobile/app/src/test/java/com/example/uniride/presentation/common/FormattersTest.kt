@@ -15,9 +15,9 @@ class FormattersTest {
 
     @Test
     fun `el aporte se muestra en pesos con separador de miles`() {
-        assertEquals("$ 3.500", formatMoney(3500))
-        assertEquals("$ 0", formatMoney(0))
-        assertEquals("$ 12.000", formatMoney(12000))
+        assertEquals("$3.500", formatMoney(3500))
+        assertEquals("$0", formatMoney(0))
+        assertEquals("$12.000", formatMoney(12000))
     }
 
     @Test
@@ -29,6 +29,18 @@ class FormattersTest {
     @Test
     fun `la fecha corta tiene dia de la semana, numero y mes sin puntos`() {
         val label = formatDayMonth(LocalDate.of(2026, 11, 20))
-        assertEquals("vie 20 nov", label)
+        assertEquals("vie 20/11", label)
+    }
+
+    @Test
+    fun `la fecha del encabezado del inicio es dia, numero y mes en cifras`() {
+        assertEquals("mar 29/09", formatShortDate(LocalDate.of(2026, 9, 29)))
+    }
+
+    @Test
+    fun `el telefono se muestra como en la guia`() {
+        assertEquals("11 5555-0001", formatPhone("+5491155550001"))
+        assertEquals("11 5555-0001", formatPhone("1155550001"))
+        assertEquals("+34 600 000 000", formatPhone("+34 600 000 000"))
     }
 }

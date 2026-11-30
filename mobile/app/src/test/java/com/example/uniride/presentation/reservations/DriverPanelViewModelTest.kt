@@ -1,32 +1,38 @@
 package com.example.uniride.presentation.reservations
 
-import androidx.lifecycle.SavedStateHandle
 import app.cash.turbine.test
 import com.example.uniride.R
 import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
+import com.example.uniride.domain.model.Campus
+import com.example.uniride.domain.model.CampusCode
 import com.example.uniride.domain.model.DomainFixtures.DRIVER_ID
+import com.example.uniride.domain.model.DomainFixtures.PASSENGER_ID
 import com.example.uniride.domain.model.DomainFixtures.TRIP_ID
 import com.example.uniride.domain.model.DomainFixtures.reservation
 import com.example.uniride.domain.model.DomainFixtures.trip
+import com.example.uniride.domain.model.Participant
 import com.example.uniride.domain.model.ReservationId
 import com.example.uniride.domain.model.ReservationRejection
 import com.example.uniride.domain.model.ReservationStatus
+import com.example.uniride.domain.model.TripStatus
+import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
 import com.example.uniride.domain.usecase.reservation.DismissReservationRejectionUseCase
 import com.example.uniride.domain.usecase.reservation.DriverPanel
 import com.example.uniride.domain.usecase.reservation.ObserveDriverPanelUseCase
 import com.example.uniride.domain.usecase.reservation.RefreshDriverPanelUseCase
 import com.example.uniride.domain.usecase.reservation.RespondToRequestUseCase
+import com.example.uniride.domain.usecase.trip.FinishTripUseCase
+import com.example.uniride.fake.FakeCampusRepository
 import com.example.uniride.fake.FakeNetworkMonitor
 import com.example.uniride.fake.FakeReservationRepository
 import com.example.uniride.fake.FakeTripRepository
 import com.example.uniride.fake.MainDispatcherRule
+import com.example.uniride.presentation.common.AppMessages
 import com.example.uniride.presentation.common.ContentState
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.test.TestScope
-import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -35,6 +41,10 @@ import java.time.Clock
 import java.time.Instant
 import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runTest
 
 /** C4 Panel del conductor (RF04). "Now" is 2026-11-20 18:00 and the trip leaves at 22:15. */
 class DriverPanelViewModelTest {
@@ -49,16 +59,23 @@ class DriverPanelViewModelTest {
         initial = listOf(reservation(ReservationStatus.PENDIENTE)),
         currentUserId = DRIVER_ID.value,
     )
+    private val campuses = FakeCampusRepository().apply {
+        campuses.value = listOf(Campus(CampusCode("MONSERRAT"), "Sede Monserrat", emptyList()))
+    }
     private val network = FakeNetworkMonitor(initialOnline = true)
+    private val appMessages = AppMessages()
 
     private fun TestScope.viewModel(): DriverPanelViewModel {
         val viewModel = DriverPanelViewModel(
-            savedStateHandle = SavedStateHandle(mapOf(DriverPanelViewModel.TRIP_ID_KEY to TRIP_ID.value)),
+            tripIdValue = TRIP_ID.value,
             observeDriverPanel = ObserveDriverPanelUseCase(trips, reservations, clock),
+            observeCampuses = ObserveCampusesUseCase(campuses),
             observeConnectivity = ObserveConnectivityUseCase(network),
             refreshDriverPanel = RefreshDriverPanelUseCase(trips, reservations),
             respondToRequest = RespondToRequestUseCase(trips, reservations, clock),
+            finishTrip = FinishTripUseCase(trips),
             dismissRejection = DismissReservationRejectionUseCase(reservations),
+            appMessages = appMessages,
         )
         // uiState is WhileSubscribed: someone has to collect it, like the screen does
         backgroundScope.launch(mainDispatcherRule.testDispatcher) { viewModel.uiState.collect {} }
@@ -90,12 +107,191 @@ class DriverPanelViewModelTest {
     @Test
     fun `rechazar una solicitud la guarda y lo avisa`() = runTest(mainDispatcherRule.testDispatcher) {
         val viewModel = viewModel()
+        viewModel.onAction(DriverPanelAction.AskReject("res-1"))
 
         viewModel.effects.test {
-            viewModel.onAction(DriverPanelAction.Reject("res-1"))
+            viewModel.onAction(DriverPanelAction.ConfirmReject)
             assertEquals(DriverPanelEffect.ShowMessage(R.string.driver_panel_rejected), awaitItem())
         }
         assertEquals(listOf("reject:res-1"), reservations.calls.filterNot { it.startsWith("refresh") })
+        assertNull(viewModel.uiState.value.rejectingId)
+    }
+
+    @Test
+    fun `tocar Rechazar solo pide confirmacion y no responde`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+
+        viewModel.onAction(DriverPanelAction.AskReject("res-1"))
+
+        assertEquals("res-1", viewModel.uiState.value.rejectingId)
+        assertEquals("res-1", viewModel.uiState.value.rejectingRequest?.reservation?.id?.value)
+        assertTrue(reservations.calls.none { it.startsWith("reject") })
+    }
+
+    @Test
+    fun `cancelar la confirmacion deja la solicitud como estaba`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+        viewModel.onAction(DriverPanelAction.AskReject("res-1"))
+
+        viewModel.onAction(DriverPanelAction.DismissReject)
+
+        assertNull(viewModel.uiState.value.rejectingId)
+        assertTrue(reservations.calls.none { it.startsWith("reject") })
+        assertTrue(viewModel.panel().requests.single().canBeAnswered)
+    }
+
+    @Test
+    fun `confirmar sin haber pedido rechazar no hace nada`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+
+        viewModel.onAction(DriverPanelAction.ConfirmReject)
+
+        assertTrue(reservations.calls.none { it.startsWith("reject") })
+    }
+
+    @Test
+    fun `abrir el perfil lo muestra y cerrarlo lo oculta`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+
+        viewModel.onAction(DriverPanelAction.OpenProfile("res-1"))
+        assertEquals("res-1", viewModel.uiState.value.profileRequest?.reservation?.id?.value)
+
+        viewModel.onAction(DriverPanelAction.CloseProfile)
+        assertNull(viewModel.uiState.value.profileRequest)
+    }
+
+    @Test
+    fun `aceptar desde el perfil cierra la hoja y acepta`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+        viewModel.onAction(DriverPanelAction.OpenProfile("res-1"))
+
+        viewModel.effects.test {
+            viewModel.onAction(DriverPanelAction.Accept("res-1"))
+            assertEquals(DriverPanelEffect.ShowMessage(R.string.driver_panel_accepted), awaitItem())
+        }
+        assertNull(viewModel.uiState.value.profileId)
+    }
+
+    @Test
+    fun `rechazar desde el perfil cierra la hoja y pide confirmacion`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+        viewModel.onAction(DriverPanelAction.OpenProfile("res-1"))
+
+        viewModel.onAction(DriverPanelAction.AskReject("res-1"))
+
+        assertNull(viewModel.uiState.value.profileId)
+        assertEquals("res-1", viewModel.uiState.value.rejectingId)
+    }
+
+    @Test
+    fun `usa el nombre de la sede y no el codigo`() = runTest(mainDispatcherRule.testDispatcher) {
+        assertEquals("Sede Monserrat", viewModel().uiState.value.campusNames[CampusCode("MONSERRAT")])
+    }
+
+    @Test
+    fun `el telefono solo se usa con la reserva aceptada (RNF07)`() = runTest(mainDispatcherRule.testDispatcher) {
+        val withPhone = Participant(PASSENGER_ID, "Martin G.", null, phone = "+5491155550002")
+        reservations.reservations.value = listOf(
+            reservation(ReservationStatus.PENDIENTE).copy(passenger = withPhone),
+            reservation(ReservationStatus.ACEPTADA).copy(id = ReservationId("res-2"), passenger = withPhone),
+        )
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.onAction(DriverPanelAction.Call("res-1"))
+            viewModel.onAction(DriverPanelAction.Message("res-1"))
+            expectNoEvents()
+
+            viewModel.onAction(DriverPanelAction.Call("res-2"))
+            assertEquals(DriverPanelEffect.Dial("+5491155550002"), awaitItem())
+            viewModel.onAction(DriverPanelAction.Message("res-2"))
+            assertEquals(DriverPanelEffect.OpenWhatsApp("+5491155550002"), awaitItem())
+        }
+    }
+
+    @Test
+    fun `un viaje completo se puede finalizar y uno con lugares antes de salir no`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            assertFalse(viewModel().panel().canBeFinished)
+
+            trips.trips.value = listOf(trip(status = TripStatus.COMPLETO, availableSeats = 0))
+
+            assertTrue(viewModel().panel().canBeFinished)
+        }
+
+    @Test
+    fun `finalizar pide confirmacion y no llama al servidor hasta confirmar`() = runTest(mainDispatcherRule.testDispatcher) {
+        trips.trips.value = listOf(trip(status = TripStatus.COMPLETO, availableSeats = 0))
+        val viewModel = viewModel()
+
+        viewModel.onAction(DriverPanelAction.AskFinish)
+        assertTrue(viewModel.uiState.value.isConfirmingFinish)
+        assertTrue(trips.finishedTrips.isEmpty())
+
+        viewModel.onAction(DriverPanelAction.DismissFinish)
+        assertFalse(viewModel.uiState.value.isConfirmingFinish)
+        assertTrue(trips.finishedTrips.isEmpty())
+    }
+
+    @Test
+    fun `confirmar finalizar llama al servidor, lo avisa y termina`() = runTest(mainDispatcherRule.testDispatcher) {
+        trips.trips.value = listOf(trip(status = TripStatus.COMPLETO, availableSeats = 0))
+        val viewModel = viewModel()
+        viewModel.onAction(DriverPanelAction.AskFinish)
+
+        viewModel.effects.test {
+            viewModel.onAction(DriverPanelAction.ConfirmFinish)
+            assertEquals(DriverPanelEffect.TripFinished, awaitItem())
+        }
+        assertEquals(listOf(TRIP_ID), trips.finishedTrips)
+        assertFalse(viewModel.uiState.value.isConfirmingFinish)
+        assertFalse(viewModel.uiState.value.isFinishing)
+    }
+
+    @Test
+    fun `finalizar manda Viaje finalizado al shell y no a la pantalla que puede irse`() = runTest(mainDispatcherRule.testDispatcher) {
+        trips.trips.value = listOf(trip(status = TripStatus.COMPLETO, availableSeats = 0))
+        val viewModel = viewModel()
+        viewModel.onAction(DriverPanelAction.AskFinish)
+
+        viewModel.onAction(DriverPanelAction.ConfirmFinish)
+
+        assertEquals(R.string.driver_panel_finished, appMessages.messages.first())
+    }
+
+    @Test
+    fun `finalizar sin conexion avisa el error y el viaje sigue igual`() = runTest(mainDispatcherRule.testDispatcher) {
+        trips.trips.value = listOf(trip(status = TripStatus.COMPLETO, availableSeats = 0))
+        trips.finishResult = AppResult.Failure(DataError.NO_CONNECTION)
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.onAction(DriverPanelAction.ConfirmFinish)
+            assertEquals(DriverPanelEffect.ShowMessage(R.string.common_error_no_connection), awaitItem())
+            expectNoEvents()
+        }
+        assertFalse(viewModel.uiState.value.isFinishing)
+    }
+
+    @Test
+    fun `un viaje que el servidor no tiene todavia marca el panel como pendiente de sincronizar`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            trips.pendingTripIds.value = setOf(TRIP_ID)
+
+            val panel = viewModel().panel()
+
+            assertTrue(panel.isTripPendingSync)
+            assertFalse(panel.canBeFinished)
+        }
+
+    @Test
+    fun `una respuesta guardada sin sincronizar se marca en la solicitud`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+
+        viewModel.onAction(DriverPanelAction.Accept("res-1"))
+
+        assertTrue(viewModel.panel().confirmed.single().isPendingSync)
+        assertTrue(viewModel.panel().pendingRequests.isEmpty())
     }
 
     @Test

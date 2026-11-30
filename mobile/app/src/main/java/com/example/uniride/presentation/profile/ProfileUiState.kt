@@ -1,41 +1,50 @@
 package com.example.uniride.presentation.profile
 
-import androidx.annotation.StringRes
 import com.example.uniride.domain.model.PreferredMode
 import com.example.uniride.domain.model.Rating
+import com.example.uniride.domain.model.User
+import com.example.uniride.domain.model.Vehicle
 import com.example.uniride.presentation.common.ContentState
-import com.example.uniride.presentation.common.ProfileForm
 
-/** Loaded profile content shown inside [ProfileUiState.content] (RF01). */
+/** What D1 shows of the user, read from Room (RF01). */
 data class ProfileData(
+    val fullName: String = "",
     val email: String = "",
+    val career: String = "",
+    val phone: String = "",
+    val preferredMode: PreferredMode = PreferredMode.PASAJERO,
+    val vehicle: Vehicle? = null,
     val rating: Rating? = null,
-    val form: ProfileForm = ProfileForm(),
+)
+
+internal fun User.toProfileData(): ProfileData = ProfileData(
+    fullName = profile.fullName,
+    email = email,
+    career = profile.career,
+    phone = profile.phone,
+    preferredMode = profile.preferredMode,
+    vehicle = profile.vehicle,
+    rating = rating,
 )
 
 data class ProfileUiState(
     val content: ContentState<ProfileData> = ContentState.Loading,
-    @param:StringRes val feedbackMessageRes: Int? = null,
-    val isFeedbackError: Boolean = false,
-    val isSaving: Boolean = false,
     val isLoggingOut: Boolean = false,
+    /** D3: the confirmation dialog of the logout. */
     val showLogoutDialog: Boolean = false,
     val isOffline: Boolean = false,
 )
 
 sealed interface ProfileAction {
-    data class FullNameChanged(val value: String) : ProfileAction
-    data class CareerChanged(val value: String) : ProfileAction
-    data class PhoneChanged(val value: String) : ProfileAction
-    data class PreferredModeChanged(val mode: PreferredMode) : ProfileAction
-    data class HasVehicleChanged(val enabled: Boolean) : ProfileAction
-    data class VehicleBrandChanged(val value: String) : ProfileAction
-    data class VehicleModelChanged(val value: String) : ProfileAction
-    data class VehicleColorChanged(val value: String) : ProfileAction
-    data class VehiclePlateChanged(val value: String) : ProfileAction
-    data object Save : ProfileAction
     data object RetryLoad : ProfileAction
+
+    /** Any of the pencils or "Editar perfil": D2. */
+    data object EditProfile : ProfileAction
     data object RequestLogout : ProfileAction
     data object DismissLogoutDialog : ProfileAction
     data object ConfirmLogout : ProfileAction
+}
+
+sealed interface ProfileEffect {
+    data object NavigateToEdit : ProfileEffect
 }

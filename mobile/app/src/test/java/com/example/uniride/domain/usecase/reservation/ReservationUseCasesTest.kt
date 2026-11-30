@@ -7,6 +7,7 @@ import com.example.uniride.domain.model.DomainFixtures.PASSENGER_ID
 import com.example.uniride.domain.model.DomainFixtures.TRIP_ID
 import com.example.uniride.domain.model.DomainFixtures.reservation
 import com.example.uniride.domain.model.DomainFixtures.trip
+import com.example.uniride.domain.model.PassengerTripStage
 import com.example.uniride.domain.model.PreferredMode
 import com.example.uniride.domain.model.Profile
 import com.example.uniride.domain.model.ReservationId
@@ -21,8 +22,7 @@ import com.example.uniride.domain.validation.SeatRequestDecision
 import com.example.uniride.fake.FakeProfileRepository
 import com.example.uniride.fake.FakeReservationRepository
 import com.example.uniride.fake.FakeTripRepository
-import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.test.runTest
+import com.example.uniride.fake.virtualClock
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -31,7 +31,13 @@ import org.junit.Test
 import java.time.Clock
 import java.time.Instant
 import java.time.LocalDate
+import java.time.LocalTime
 import java.time.ZoneId
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runTest
 
 /** Use cases of RF04. "Now" is 2026-11-20 18:00 and the trip of the fixtures leaves at 22:15. */
 class ReservationUseCasesTest {
@@ -53,6 +59,11 @@ class ReservationUseCasesTest {
     private fun givenTrip(trip: Trip) {
         trips.trips.value = listOf(trip)
     }
+
+    private fun withContact(trip: Trip) = trip.copy(
+        driver = trip.driver.copy(phone = "+5491155550001"),
+        vehicle = trip.vehicle.copy(plate = "AB123CD"),
+    )
 
     private fun loginAsDriver() {
         profiles.currentUser.value = user(DRIVER_ID)
@@ -243,6 +254,60 @@ class ReservationUseCasesTest {
     }
 
     @Test
+    fun `el detalle solo trae la patente y el telefono con la reserva aceptada`() = runTest {
+        givenTrip(withContact(trip()))
+        listOf(ReservationStatus.PENDIENTE, ReservationStatus.RECHAZADA, ReservationStatus.CANCELADA).forEach { status ->
+            reservations.reservations.value = listOf(reservation(status))
+
+            val result = detail(TRIP_ID).first()!!
+
+            assertNull("patente con $status", result.trip.vehicle.plate)
+            assertNull("telefono con $status", result.contactPhone)
+            assertFalse(result.isAccepted)
+        }
+    }
+
+    @Test
+    fun `con la reserva aceptada el detalle trae la patente y el telefono`() = runTest {
+        givenTrip(withContact(trip()))
+        reservations.reservations.value = listOf(reservation(ReservationStatus.ACEPTADA))
+
+        val result = detail(TRIP_ID).first()!!
+
+        assertEquals("AB123CD", result.trip.vehicle.plate)
+        assertEquals("+5491155550001", result.contactPhone)
+        assertTrue(result.isAccepted)
+    }
+
+    @Test
+    fun `aceptada sin telefono no ofrece llamar`() = runTest {
+        givenTrip(trip())
+        reservations.reservations.value = listOf(reservation(ReservationStatus.ACEPTADA))
+
+        assertNull(detail(TRIP_ID).first()!!.contactPhone)
+    }
+
+    @Test
+    fun `el conductor ve la patente de su propio viaje`() = runTest {
+        loginAsDriver()
+        givenTrip(withContact(trip()))
+
+        assertEquals("AB123CD", detail(TRIP_ID).first()!!.trip.vehicle.plate)
+    }
+
+    @Test
+    fun `mi viaje tampoco trae la patente ni el telefono hasta que me aceptan`() = runTest {
+        givenTrip(withContact(trip()))
+        reservations.reservations.value = listOf(reservation(ReservationStatus.PENDIENTE))
+        assertNull(myTrip().first()?.trip?.vehicle?.plate)
+        assertNull(myTrip().first()?.trip?.driver?.phone)
+
+        reservations.reservations.value = listOf(reservation(ReservationStatus.ACEPTADA))
+        assertEquals("AB123CD", myTrip().first()?.trip?.vehicle?.plate)
+        assertEquals("+5491155550001", myTrip().first()?.trip?.driver?.phone)
+    }
+
+    @Test
     fun `cuando el viaje empezo el detalle no ofrece cancelar`() = runTest {
         givenTrip(trip(date = yesterday))
         reservations.reservations.value = listOf(reservation(ReservationStatus.ACEPTADA))
@@ -273,10 +338,63 @@ class ReservationUseCasesTest {
     }
 
     @Test
-    fun `sin reserva activa no hay viaje`() = runTest {
-        reservations.reservations.value = listOf(reservation(ReservationStatus.RECHAZADA))
+    fun `sin reserva activa ni rechazada no hay viaje`() = runTest {
+        reservations.reservations.value = listOf(reservation(ReservationStatus.CANCELADA))
 
         assertNull(myTrip().first())
+    }
+
+    @Test
+    fun `una solicitud rechazada de un viaje que no salio se muestra como rechazada`() = runTest {
+        reservations.reservations.value = listOf(reservation(ReservationStatus.RECHAZADA))
+
+        assertEquals(PassengerTripStage.REJECTED, myTrip().first()?.stage)
+    }
+
+    @Test
+    fun `una solicitud rechazada descartada deja de ser mi viaje y se ve el rechazo de otro viaje`() = runTest {
+        val other = trip(date = LocalDate.of(2026, 11, 21)).copy(id = TripId("otro"))
+        trips.trips.value = listOf(trip(), other)
+        reservations.reservations.value = listOf(
+            reservation(ReservationStatus.RECHAZADA),
+            reservation(ReservationStatus.RECHAZADA).copy(id = ReservationId("res-otro"), tripId = TripId("otro")),
+        )
+        assertEquals(TRIP_ID, myTrip().first()?.trip?.id)
+
+        DismissEndedReservationUseCase(reservations)(ReservationId("res-1"))
+
+        assertEquals(TripId("otro"), myTrip().first()?.trip?.id)
+    }
+
+    @Test
+    fun `descartar el ultimo rechazo deja el Inicio sin viaje`() = runTest {
+        reservations.reservations.value = listOf(reservation(ReservationStatus.RECHAZADA))
+
+        DismissEndedReservationUseCase(reservations)(ReservationId("res-1"))
+
+        assertNull(myTrip().first())
+    }
+
+    @Test
+    fun `un viaje cancelado por el conductor descartado tampoco vuelve`() = runTest {
+        givenTrip(trip(status = TripStatus.CANCELADO))
+        reservations.reservations.value = listOf(reservation(ReservationStatus.PENDIENTE))
+        assertEquals(PassengerTripStage.TRIP_CANCELLED, myTrip().first()?.stage)
+
+        DismissEndedReservationUseCase(reservations)(ReservationId("res-1"))
+
+        assertNull(myTrip().first())
+    }
+
+    @Test
+    fun `una reserva activa gana sobre una solicitud rechazada`() = runTest {
+        trips.trips.value = trips.trips.value + trip().copy(id = TripId("otro"))
+        reservations.reservations.value = listOf(
+            reservation(ReservationStatus.RECHAZADA),
+            reservation(ReservationStatus.PENDIENTE).copy(id = ReservationId("activa"), tripId = TripId("otro")),
+        )
+
+        assertEquals("activa", myTrip().first()?.reservation?.id?.value)
     }
 
     @Test
@@ -284,7 +402,7 @@ class ReservationUseCasesTest {
         givenTrip(trip(status = TripStatus.CANCELADO))
         reservations.reservations.value = listOf(reservation(ReservationStatus.CANCELADA))
 
-        assertEquals(true, myTrip().first()?.isCancelledByDriver)
+        assertEquals(PassengerTripStage.TRIP_CANCELLED, myTrip().first()?.stage)
     }
 
     @Test
@@ -343,6 +461,24 @@ class ReservationUseCasesTest {
         assertEquals(listOf("pendiente", "aceptada", "rechazada"), result.requests.map { it.reservation.id.value })
         assertTrue(result.requests[1].isPendingSync)
         assertTrue(result.requests[0].canBeAnswered)
+    }
+
+    @Test
+    fun `el boton de finalizar aparece cuando llega la hora de salida sin que Room emita`() = runTest {
+        val moving = virtualClock(Instant.parse("2026-11-20T21:00:00Z"))
+        loginAsDriver()
+        givenTrip(trip(time = LocalTime.of(18, 30)))
+        val canBeFinished = mutableListOf<Boolean>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            ObserveDriverPanelUseCase(trips, reservations, moving)(TRIP_ID).collect { canBeFinished += it!!.canBeFinished }
+        }
+        assertEquals(listOf(false), canBeFinished)
+
+        advanceTimeBy(29 * 60_000L)
+        assertEquals(listOf(false), canBeFinished)
+
+        advanceTimeBy(3 * 60_000L)
+        assertEquals(listOf(false, true), canBeFinished)
     }
 
     @Test

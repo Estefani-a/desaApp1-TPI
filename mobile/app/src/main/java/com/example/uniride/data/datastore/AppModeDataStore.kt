@@ -13,16 +13,16 @@ import javax.inject.Inject
 
 /**
  * Last mode chosen with the selector, in DataStore Preferences. It is not sensitive, so it is not
- * encrypted. Nothing saved, or a value that cannot be read, counts as [AppMode.PASAJERO]. Logging
+ * encrypted. Nothing saved, or a value that cannot be read, is `null`: the user did not choose yet. Logging
  * out clears it with the rest of the preferences.
  */
 class AppModeDataStore @Inject constructor(
     private val dataStore: DataStore<Preferences>,
 ) : AppModeRepository {
 
-    override fun observeAppMode(): Flow<AppMode> =
+    override fun observeAppMode(): Flow<AppMode?> =
         dataStore.data.map { prefs ->
-            AppMode.entries.firstOrNull { it.name == prefs[APP_MODE] } ?: AppMode.PASAJERO
+            AppMode.entries.firstOrNull { it.name == prefs[APP_MODE] }
         }.distinctUntilChanged()
 
     override suspend fun setAppMode(mode: AppMode) {

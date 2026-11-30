@@ -15,6 +15,28 @@ class ThemeContrastTest {
     @Test
     fun `el tema oscuro cumple el contraste minimo`() = assertContrast(DarkColorScheme)
 
+    @Test
+    fun `los colores extendidos claros cumplen el contraste minimo`() =
+        assertExtendedContrast(LightExtendedColors, LightColorScheme)
+
+    @Test
+    fun `los colores extendidos oscuros cumplen el contraste minimo`() =
+        assertExtendedContrast(DarkExtendedColors, DarkColorScheme)
+
+    private fun assertExtendedContrast(colors: UniRideExtendedColors, scheme: ColorScheme) {
+        val card = scheme.surfaceContainerLowest
+        val pairs = mapOf(
+            "successContainer" to (colors.onSuccessContainer to colors.successContainer),
+            "success sobre tarjeta" to (colors.success to card),
+            "warningContainer" to (colors.onWarningContainer to colors.warningContainer),
+            "accent" to (colors.onAccent to colors.accent),
+        )
+        pairs.forEach { (name, pair) ->
+            val ratio = contrast(pair.first, pair.second)
+            assertTrue("$name tiene contraste $ratio", ratio >= 4.5)
+        }
+    }
+
     private fun assertContrast(scheme: ColorScheme) {
         val pairs = mapOf(
             "primary" to (scheme.onPrimary to scheme.primary),

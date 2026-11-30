@@ -55,7 +55,7 @@ interface TripRepository {
     fun observeRejectedTrips(): Flow<Map<TripId, DataError>>
 
     /** The user saw why [tripId] was rejected: forgets the reason and removes the trip. */
-    suspend fun dismissRejection(tripId: TripId)
+    suspend fun dismissRejection(tripId: TripId): AppResult<Unit>
 
     /**
      * Forgets everything this repository keeps on the device: the trips, when they were last

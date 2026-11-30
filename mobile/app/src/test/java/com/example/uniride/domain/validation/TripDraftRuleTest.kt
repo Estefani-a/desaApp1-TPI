@@ -133,4 +133,48 @@ class TripDraftRuleTest {
             result,
         )
     }
+
+    @Test
+    fun `la llegada estimada es opcional`() {
+        assertEquals(emptySet<TripDraftError>(), errors(draft(arrival = null)))
+    }
+
+    @Test
+    fun `una llegada posterior a la salida y dentro de las 4 horas es valida`() {
+        assertEquals(emptySet<TripDraftError>(), errors(draft(time = LocalTime.of(22, 15), arrival = LocalTime.of(23, 0))))
+    }
+
+    @Test
+    fun `una llegada igual a la salida no es valida`() {
+        assertEquals(
+            setOf(TripDraftError.INVALID_ARRIVAL),
+            errors(draft(time = LocalTime.of(22, 15), arrival = LocalTime.of(22, 15))),
+        )
+    }
+
+    @Test
+    fun `una llegada pasada la medianoche cuenta como del dia siguiente`() {
+        assertEquals(emptySet<TripDraftError>(), errors(draft(time = LocalTime.of(23, 30), arrival = LocalTime.of(0, 15))))
+    }
+
+    @Test
+    fun `una llegada que daria casi un dia de viaje no es valida`() {
+        assertEquals(
+            setOf(TripDraftError.INVALID_ARRIVAL),
+            errors(draft(time = LocalTime.of(23, 0), arrival = LocalTime.of(22, 0))),
+        )
+    }
+
+    @Test
+    fun `el viaje puede durar hasta 4 horas`() {
+        assertEquals(emptySet<TripDraftError>(), errors(draft(time = LocalTime.of(20, 0), arrival = LocalTime.of(0, 0))))
+    }
+
+    @Test
+    fun `un viaje de mas de 4 horas no es valido`() {
+        assertEquals(
+            setOf(TripDraftError.INVALID_ARRIVAL),
+            errors(draft(time = LocalTime.of(20, 0), arrival = LocalTime.of(0, 1))),
+        )
+    }
 }

@@ -17,7 +17,14 @@ sealed interface UpdateProfileResult {
     data class Failed(val error: DataError) : UpdateProfileResult
 }
 
-/** Updates the student's editable profile after enforcing domain validation rules (RF01). */
+/**
+ * Updates the student's editable profile after enforcing domain validation rules (RF01).
+ *
+ * The vehicle block is always on the form (optional for PASAJERO and AMBOS, required for
+ * CONDUCTOR), so the vehicle is validated as
+ * typed in every mode: complete it is saved, no vehicle at all deletes it, and half filled reports
+ * the errors of its fields.
+ */
 class UpdateProfileUseCase @Inject constructor(
     private val profileRepository: ProfileRepository,
 ) {

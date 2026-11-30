@@ -7,12 +7,21 @@ import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
 import com.example.uniride.domain.model.Campus
 import com.example.uniride.domain.model.CampusCode
+import com.example.uniride.domain.model.Participant
+import com.example.uniride.domain.model.Trip
 import com.example.uniride.domain.model.TripDraft
+import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.model.TripRoute
 import com.example.uniride.domain.model.TripSchedule
+import com.example.uniride.domain.model.TripStatus
+import com.example.uniride.domain.model.TripVehicle
+import com.example.uniride.domain.model.User
+import com.example.uniride.domain.model.UserId
+import com.example.uniride.domain.model.publicNameOf
 import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.campus.RefreshCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
+import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
 import com.example.uniride.domain.usecase.trip.PublishTripResult
 import com.example.uniride.domain.usecase.trip.PublishTripUseCase
 import com.example.uniride.domain.validation.TripDraftRule
@@ -20,6 +29,11 @@ import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.LocalTime
+import javax.inject.Inject
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -32,15 +46,10 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.time.LocalDate
-import java.time.LocalDateTime
-import java.time.LocalTime
-import javax.inject.Inject
 
 /**
- * C2 Publicar un viaje (RF02). The error of a field shows up when the user leaves it or taps
- * "Publicar viaje", not while typing for the first time. Publishing works offline: the trip is
+ * C2 Publicar viaje and C3 Revisar publicación (RF02), two steps of one destination. The error of a
+ * field shows up when the user leaves it or taps "Revisar publicación", not while typing for the first time. Publishing works offline: the trip is
  * saved on the phone and sent later, so the form stays usable without connection.
  *
  * `TripRepository.publish` does not use the network, so a `VALIDATION` failure can only come
@@ -53,6 +62,7 @@ class PublishTripViewModel @Inject constructor(
     private val refreshCampuses: RefreshCampusesUseCase,
     private val publishTrip: PublishTripUseCase,
     private val observeConnectivity: ObserveConnectivityUseCase,
+    private val observeCurrentUser: ObserveCurrentUserUseCase,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -70,7 +80,8 @@ class PublishTripViewModel @Inject constructor(
         observeConnectivity(),
         input,
         campusRefresh,
-    ) { campuses, isOnline, input, refresh ->
+        observeCurrentUser(),
+    ) { campuses, isOnline, input, refresh, user ->
         val errors = fieldErrors(input.form, campuses) + input.useCaseErrors
         PublishTripUiState(
             campuses = campusesContent(campuses, refresh),
@@ -78,11 +89,15 @@ class PublishTripViewModel @Inject constructor(
             errors = errors.filterKeys { input.submitted || it in input.touched },
             isSubmitting = input.isSubmitting,
             isOffline = !isOnline,
+            step = input.step,
+            preview = if (input.step == PublishStep.REVIEW) previewOf(input.form, campuses, user) else null,
+            scrollToErrorRequest = input.scrollToErrorRequest,
+            today = LocalDate.now(clock),
         )
     }.stateIn(
         viewModelScope,
         SharingStarted.WhileSubscribed(5_000),
-        PublishTripUiState(form = input.value.form),
+        PublishTripUiState(form = input.value.form, today = LocalDate.now(clock)),
     )
 
     init {
@@ -107,8 +122,11 @@ class PublishTripViewModel @Inject constructor(
             is PublishTripAction.ChangeDepartureTime -> edit(PublishField.DEPARTURE) {
                 copy(departureTime = action.time)
             }
-            is PublishTripAction.ChangeArrivalTime -> edit { copy(arrivalTime = action.time) }
-            is PublishTripAction.ChangeSeats -> edit(PublishField.SEATS) { copy(seats = action.seats) }
+            is PublishTripAction.ChangeArrivalTime -> edit(PublishField.ARRIVAL) { copy(arrivalTime = action.time) }
+            is PublishTripAction.ChangeSeats -> edit(PublishField.SEATS) {
+                // The stepper never leaves the range; the rule of the domain stays as the last check
+                copy(seats = action.seats.coerceIn(TripDraftRule.MIN_SEATS, TripDraftRule.MAX_SEATS))
+            }
             is PublishTripAction.ChangeContribution -> edit {
                 copy(
                     contribution = action.value
@@ -117,7 +135,9 @@ class PublishTripViewModel @Inject constructor(
                 )
             }
             is PublishTripAction.FieldLeft -> input.update { it.copy(touched = it.touched + action.field) }
-            PublishTripAction.Submit -> submit()
+            PublishTripAction.Review -> review()
+            PublishTripAction.Publish -> publish()
+            PublishTripAction.EditData -> input.update { it.copy(step = PublishStep.FORM, useCaseErrors = emptyMap()) }
             PublishTripAction.RetryCampuses -> loadCampuses()
         }
     }
@@ -134,7 +154,24 @@ class PublishTripViewModel @Inject constructor(
         }
     }
 
-    private fun submit() {
+    /** C2 to C3: every error is shown; with none, the review opens, otherwise the form scrolls to the first. */
+    private fun review() {
+        input.update { it.copy(submitted = true, useCaseErrors = emptyMap()) }
+        viewModelScope.launch {
+            val form = input.value.form
+            val campuses = observeCampuses().first()
+            val isValid = toDraft(form) != null && fieldErrors(form, campuses).isEmpty()
+            input.update {
+                if (isValid) {
+                    it.copy(step = PublishStep.REVIEW)
+                } else {
+                    it.copy(scrollToErrorRequest = it.scrollToErrorRequest + 1)
+                }
+            }
+        }
+    }
+
+    private fun publish() {
         // Atomic: two taps in a row must not publish twice
         var started = false
         input.update {
@@ -148,8 +185,8 @@ class PublishTripViewModel @Inject constructor(
             val campuses = observeCampuses().first()
             val draft = toDraft(form)
             if (draft == null || fieldErrors(form, campuses).isNotEmpty()) {
-                // The errors are already on screen (submitted = true)
-                input.update { it.copy(isSubmitting = false) }
+                // The form changed under the review: back to C2, where the errors are on screen
+                input.update { it.copy(isSubmitting = false, step = PublishStep.FORM) }
                 return@launch
             }
 
@@ -162,8 +199,11 @@ class PublishTripViewModel @Inject constructor(
                     ),
                 )
                 is PublishTripResult.Invalid -> {
+                    // Back to the form, where the fields are marked
                     val errors = result.errors.associate { it.field to it.messageRes }
-                    input.update { it.copy(isSubmitting = false, useCaseErrors = errors) }
+                    input.update {
+                        it.copy(isSubmitting = false, useCaseErrors = errors, step = PublishStep.FORM)
+                    }
                 }
                 is PublishTripResult.Failed -> {
                     input.update { it.copy(isSubmitting = false) }
@@ -207,8 +247,8 @@ class PublishTripViewModel @Inject constructor(
 
         val campus = campuses.firstOrNull { it.code == form.campus }
         TripDraftRule.evaluate(draftOf(form), campus, LocalDateTime.now(clock)).forEach { error ->
-            // Without a departure, "not in the future" would be about the placeholder
-            if (hasDeparture || error.field != PublishField.DEPARTURE) {
+            // Without a departure, "not in the future" and the arrival would be about the placeholder
+            if (hasDeparture || (error.field != PublishField.DEPARTURE && error.field != PublishField.ARRIVAL)) {
                 errors.putIfAbsent(error.field, error.messageRes)
             }
         }
@@ -243,8 +283,39 @@ class PublishTripViewModel @Inject constructor(
             draftOf(form)
         }
 
+    /** The card of C3: the draft with the driver and vehicle of the profile, as the feed will show it. */
+    private fun previewOf(form: PublishTripForm, campuses: List<Campus>, user: User?): PublishPreview? {
+        val draft = toDraft(form) ?: return null
+        val vehicle = user?.profile?.vehicle
+        val trip = Trip(
+            id = TripId(PREVIEW_ID),
+            driver = Participant(
+                id = user?.id ?: UserId(""),
+                displayName = user?.profile?.fullName?.let(::publicNameOf).orEmpty(),
+                rating = user?.rating?.average,
+                phone = null,
+            ),
+            campus = draft.campus,
+            route = draft.route,
+            schedule = draft.schedule,
+            totalSeats = draft.totalSeats,
+            availableSeats = draft.totalSeats,
+            contributionPerSeat = draft.contributionPerSeat,
+            vehicle = TripVehicle(model = vehicle?.model.orEmpty(), color = vehicle?.color.orEmpty(), plate = null),
+            status = TripStatus.ABIERTO,
+            updatedAt = clock.instant(),
+        )
+        return PublishPreview(
+            trip = trip,
+            campusName = campuses.firstOrNull { it.code == draft.campus }?.name,
+            vehicle = vehicle,
+        )
+    }
+
     private data class InputState(
         val form: PublishTripForm,
+        val step: PublishStep = PublishStep.FORM,
+        val scrollToErrorRequest: Int = 0,
         val touched: Set<PublishField> = emptySet(),
         /** The user tapped "Publicar viaje": every error is shown. */
         val submitted: Boolean = false,
@@ -257,4 +328,8 @@ class PublishTripViewModel @Inject constructor(
         val isRefreshing: Boolean = false,
         val lastError: DataError? = null,
     )
+
+    private companion object {
+        const val PREVIEW_ID = "preview"
+    }
 }

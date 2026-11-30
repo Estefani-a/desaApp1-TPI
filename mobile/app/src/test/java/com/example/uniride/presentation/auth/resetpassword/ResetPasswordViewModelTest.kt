@@ -1,7 +1,9 @@
 package com.example.uniride.presentation.auth.resetpassword
 
 import androidx.lifecycle.SavedStateHandle
+import app.cash.turbine.test
 import com.example.uniride.R
+import com.example.uniride.presentation.auth.components.PasswordRequirement
 import com.example.uniride.domain.repository.ConfirmPasswordResetOutcome
 import com.example.uniride.domain.usecase.auth.ConfirmPasswordResetUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
@@ -10,6 +12,7 @@ import com.example.uniride.fake.FakePasswordRecoveryRepository
 import com.example.uniride.fake.MainDispatcherRule
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -36,7 +39,7 @@ class ResetPasswordViewModelTest {
         val recoveryRepo = FakePasswordRecoveryRepository()
         val vm = createViewModel(recoveryRepo)
 
-        val collector = backgroundScope.launch { vm.uiState.collect {} }
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         vm.onAction(ResetPasswordAction.NewPasswordChanged("sinnumeros"))
         vm.onAction(ResetPasswordAction.ConfirmPasswordChanged("sinnumeros"))
         vm.onAction(ResetPasswordAction.Submit)
@@ -51,7 +54,7 @@ class ResetPasswordViewModelTest {
         val recoveryRepo = FakePasswordRecoveryRepository()
         val vm = createViewModel(recoveryRepo)
 
-        val collector = backgroundScope.launch { vm.uiState.collect {} }
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         vm.onAction(ResetPasswordAction.NewPasswordChanged("NuevaClave123"))
         vm.onAction(ResetPasswordAction.ConfirmPasswordChanged("OtraClave456"))
         vm.onAction(ResetPasswordAction.Submit)
@@ -62,16 +65,17 @@ class ResetPasswordViewModelTest {
     }
 
     @Test
-    fun `confirma cambio con el token del deep link y marca exito`() = runTest {
+    fun `confirma cambio con el token del deep link y avisa que se actualizo`() = runTest {
         val recoveryRepo = FakePasswordRecoveryRepository()
         val vm = createViewModel(recoveryRepo)
 
-        val collector = backgroundScope.launch { vm.uiState.collect {} }
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         vm.onAction(ResetPasswordAction.NewPasswordChanged("NuevaClave123"))
         vm.onAction(ResetPasswordAction.ConfirmPasswordChanged("NuevaClave123"))
-        vm.onAction(ResetPasswordAction.Submit)
-
-        assertTrue(vm.uiState.first().isSuccess)
+        vm.effects.test {
+            vm.onAction(ResetPasswordAction.Submit)
+            assertEquals(ResetPasswordEffect.PasswordUpdated, awaitItem())
+        }
         assertEquals("reset-code-123", recoveryRepo.lastConfirmCode)
         assertEquals("NuevaClave123", recoveryRepo.lastNewPassword)
         collector.cancel()
@@ -84,7 +88,7 @@ class ResetPasswordViewModelTest {
         }
         val vm = createViewModel(recoveryRepo)
 
-        val collector = backgroundScope.launch { vm.uiState.collect {} }
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         vm.onAction(ResetPasswordAction.NewPasswordChanged("NuevaClave123"))
         vm.onAction(ResetPasswordAction.ConfirmPasswordChanged("NuevaClave123"))
         vm.onAction(ResetPasswordAction.Submit)
@@ -102,12 +106,32 @@ class ResetPasswordViewModelTest {
         }
         val vm = createViewModel(recoveryRepo)
 
-        val collector = backgroundScope.launch { vm.uiState.collect {} }
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
         vm.onAction(ResetPasswordAction.NewPasswordChanged("NuevaClave123"))
         vm.onAction(ResetPasswordAction.ConfirmPasswordChanged("NuevaClave123"))
         vm.onAction(ResetPasswordAction.Submit)
 
-        assertEquals(R.string.auth_reset_password_invalid_token, vm.uiState.first().generalErrorRes)
+        val state = vm.uiState.first()
+        assertEquals(R.string.auth_reset_password_invalid_token, state.generalErrorRes)
+        assertTrue(state.isLinkInvalid)
+        collector.cancel()
+    }
+
+    @Test
+    fun `la checklist se marca en vivo con las reglas de PasswordPolicy`() = runTest {
+        val vm = createViewModel(FakePasswordRecoveryRepository())
+
+        val collector = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { vm.uiState.collect {} }
+        assertEquals(emptySet<PasswordRequirement>(), vm.uiState.value.metPasswordRequirements)
+
+        vm.onAction(ResetPasswordAction.NewPasswordChanged("abcdefgh"))
+        assertEquals(
+            setOf(PasswordRequirement.MIN_LENGTH, PasswordRequirement.LETTER),
+            vm.uiState.value.metPasswordRequirements,
+        )
+
+        vm.onAction(ResetPasswordAction.NewPasswordChanged("abcdefg1"))
+        assertEquals(PasswordRequirement.entries.toSet(), vm.uiState.value.metPasswordRequirements)
         collector.cancel()
     }
 }

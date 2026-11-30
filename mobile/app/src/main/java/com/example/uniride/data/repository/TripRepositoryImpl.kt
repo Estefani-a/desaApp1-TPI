@@ -103,10 +103,11 @@ class TripRepositoryImpl @Inject constructor(
 
     override fun observeRejectedTrips(): Flow<Map<TripId, DataError>> = rejections.observe()
 
-    override suspend fun dismissRejection(tripId: TripId) {
+    override suspend fun dismissRejection(tripId: TripId): AppResult<Unit> = safeApiCall {
         rejections.remove(tripId)
         // The server never accepted this trip, so there is nothing to keep
-        safeApiCall { tripDao.deleteByIds(listOf(tripId.value)) }
+        tripDao.deleteByIds(listOf(tripId.value))
+        Unit
     }
 
     override suspend fun clearLocalData(): AppResult<Unit> = safeApiCall {

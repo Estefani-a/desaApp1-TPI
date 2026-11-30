@@ -37,6 +37,12 @@ class FakeReservationRepository(
     override fun observeMyReservation(tripId: TripId): Flow<Reservation?> =
         reservations.map { list -> Reservation.currentOf(list.filter { it.tripId == tripId && it.passenger.id.value == currentUserId }) }
 
+    override fun observePendingRequestCounts(): Flow<Map<TripId, Int>> =
+        reservations.map { list ->
+            list.filter { it.status == ReservationStatus.PENDIENTE && it.passenger.id.value != currentUserId }
+                .groupingBy { it.tripId }.eachCount()
+        }
+
     override fun observeMyReservations(): Flow<List<Reservation>> =
         reservations.map { list -> list.filter { it.passenger.id.value == currentUserId }.sortedByDescending { it.reservedAt } }
 
@@ -44,8 +50,18 @@ class FakeReservationRepository(
 
     override fun observeRejections(): Flow<Map<ReservationId, ReservationRejection>> = rejections
 
-    override suspend fun dismissRejection(reservationId: ReservationId) {
+    override suspend fun dismissRejection(reservationId: ReservationId): AppResult<Unit> {
         rejections.value = rejections.value - reservationId
+        return AppResult.Success(Unit)
+    }
+
+    val dismissedEnded = MutableStateFlow<Set<ReservationId>>(emptySet())
+
+    override fun observeDismissedEnded(): Flow<Set<ReservationId>> = dismissedEnded
+
+    override suspend fun dismissEnded(reservationId: ReservationId): AppResult<Unit> {
+        dismissedEnded.value = dismissedEnded.value + reservationId
+        return AppResult.Success(Unit)
     }
 
     override suspend fun refreshTripReservations(tripId: TripId): AppResult<Unit> {
@@ -70,11 +86,20 @@ class FakeReservationRepository(
         return AppResult.Success(id)
     }
 
-    override suspend fun accept(tripId: TripId, reservationId: ReservationId): AppResult<Unit> = record("accept", reservationId)
+    /** Like the real one: the answer is saved on the phone, pending until the sync sends it. */
+    override suspend fun accept(tripId: TripId, reservationId: ReservationId): AppResult<Unit> =
+        answer("accept", reservationId, ReservationStatus.ACEPTADA)
 
-    override suspend fun reject(tripId: TripId, reservationId: ReservationId): AppResult<Unit> = record("reject", reservationId)
+    override suspend fun reject(tripId: TripId, reservationId: ReservationId): AppResult<Unit> =
+        answer("reject", reservationId, ReservationStatus.RECHAZADA)
 
     override suspend fun cancel(tripId: TripId, reservationId: ReservationId): AppResult<Unit> = record("cancel", reservationId)
+
+    private fun answer(action: String, reservationId: ReservationId, status: ReservationStatus): AppResult<Unit> {
+        reservations.value = reservations.value.map { if (it.id == reservationId) it.copy(status = status) else it }
+        pendingIds.value = pendingIds.value + reservationId
+        return record(action, reservationId)
+    }
 
     private fun record(action: String, reservationId: ReservationId): AppResult<Unit> {
         calls += "$action:${reservationId.value}"

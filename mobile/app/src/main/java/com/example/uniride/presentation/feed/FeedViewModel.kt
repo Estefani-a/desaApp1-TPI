@@ -5,20 +5,30 @@ import androidx.lifecycle.viewModelScope
 import com.example.uniride.R
 import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
+import com.example.uniride.domain.model.Campus
 import com.example.uniride.domain.model.Trip
 import com.example.uniride.domain.model.TripFilters
 import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.campus.RefreshCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
+import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
 import com.example.uniride.domain.usecase.trip.ObserveFeedFiltersUseCase
+import com.example.uniride.domain.usecase.trip.ObserveFeedTripsUseCase
 import com.example.uniride.domain.usecase.trip.ObserveLastTripsRefreshUseCase
-import com.example.uniride.domain.usecase.trip.ObserveTripsUseCase
 import com.example.uniride.domain.usecase.trip.RefreshTripsUseCase
 import com.example.uniride.domain.usecase.trip.SaveFeedFiltersUseCase
 import com.example.uniride.presentation.common.ContentState
+import com.example.uniride.presentation.common.Greeting
+import com.example.uniride.presentation.common.defaultDirectionAt
+import com.example.uniride.presentation.common.firstNameOf
 import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
 import dagger.hilt.android.lifecycle.HiltViewModel
+import java.time.Clock
+import java.time.Instant
+import java.time.LocalDate
+import java.time.LocalTime
+import javax.inject.Inject
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -32,10 +42,6 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.time.Clock
-import java.time.Instant
-import java.time.LocalDate
-import javax.inject.Inject
 
 /**
  * B1 Explorar (RF03). The list always comes from the data saved on the phone, filtered by the
@@ -45,7 +51,7 @@ import javax.inject.Inject
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
 class FeedViewModel @Inject constructor(
-    observeTrips: ObserveTripsUseCase,
+    observeFeedTrips: ObserveFeedTripsUseCase,
     private val refreshTrips: RefreshTripsUseCase,
     observeFeedFilters: ObserveFeedFiltersUseCase,
     private val saveFeedFilters: SaveFeedFiltersUseCase,
@@ -53,6 +59,7 @@ class FeedViewModel @Inject constructor(
     private val refreshCampuses: RefreshCampusesUseCase,
     observeLastTripsRefresh: ObserveLastTripsRefreshUseCase,
     private val observeConnectivity: ObserveConnectivityUseCase,
+    observeCurrentUser: ObserveCurrentUserUseCase,
     private val clock: Clock,
 ) : ViewModel() {
 
@@ -61,10 +68,17 @@ class FeedViewModel @Inject constructor(
     private val _effects = Channel<FeedEffect>(Channel.BUFFERED)
     val effects: Flow<FeedEffect> = _effects.receiveAsFlow()
 
-    /** The trips of the current filters, together with those filters. */
+    /** First name of the student for the greeting. */
+    private val firstName: Flow<String?> = observeCurrentUser().map { firstNameOf(it?.profile?.fullName) }.distinctUntilChanged()
+
+    /**
+     * The trips of the current filters, together with those filters. The direction is always
+     * chosen: the saved one or, if none, the default of the hour ([defaultDirectionAt]). What the
+     * list leaves out (the trip already requested, the ones they drive) is [ObserveFeedTripsUseCase]'s rule.
+     */
     private val filteredTrips: Flow<Pair<TripFilters, List<Trip>>> =
-        observeFeedFilters().distinctUntilChanged().flatMapLatest { filters ->
-            observeTrips(filters).map { trips -> filters to trips }
+        observeFeedFilters().map { withDirection(it) }.distinctUntilChanged().flatMapLatest { filters ->
+            observeFeedTrips(filters).map { trips -> filters to trips }
         }
 
     val uiState: StateFlow<FeedUiState> = combine(
@@ -73,17 +87,30 @@ class FeedViewModel @Inject constructor(
         observeConnectivity(),
         observeLastTripsRefresh(),
         refresh,
-    ) { (filters, trips), campuses, isOnline, lastRefreshedAt, refreshStatus ->
+        firstName,
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val filtered = values[0] as Pair<TripFilters, List<Trip>>
+        val (filters, trips) = filtered
+        @Suppress("UNCHECKED_CAST")
+        val campuses = values[1] as List<Campus>
+        val isOnline = values[2] as Boolean
+        val lastRefreshedAt = values[3] as Instant?
+        val refreshStatus = values[4] as RefreshStatus
+        val firstName = values[5] as String?
         FeedUiState(
             content = contentFor(trips, lastRefreshedAt, refreshStatus),
             filters = filters,
             campuses = campuses,
             dateOptions = dateOptions(filters.date),
+            today = LocalDate.now(clock),
             isOffline = !isOnline,
             isRefreshing = refreshStatus.isRefreshing && trips.isNotEmpty(),
             lastUpdatedAt = lastRefreshedAt?.atZone(clock.zone)?.toLocalTime(),
+            greeting = Greeting.of(LocalTime.now(clock)),
+            firstName = firstName,
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FeedUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FeedUiState(today = LocalDate.now(clock)))
 
     init {
         refresh(userInitiated = false)
@@ -94,7 +121,9 @@ class FeedViewModel @Inject constructor(
     fun onAction(action: FeedAction) {
         when (action) {
             is FeedAction.ChangeFilters -> viewModelScope.launch { saveFeedFilters(action.filters) }
-            FeedAction.ClearFilters -> viewModelScope.launch { saveFeedFilters(TripFilters()) }
+            FeedAction.ClearFilters -> viewModelScope.launch {
+                saveFeedFilters(TripFilters(direction = uiState.value.filters.direction))
+            }
             FeedAction.Refresh -> refresh(userInitiated = true)
             is FeedAction.OpenTrip -> viewModelScope.launch {
                 _effects.send(FeedEffect.NavigateToDetail(action.tripId))
@@ -151,6 +180,9 @@ class FeedViewModel @Inject constructor(
         val week = (0L until DAYS_TO_CHOOSE).map { today.plusDays(it) }
         return if (selected != null && selected !in week) week + selected else week
     }
+
+    private fun withDirection(filters: TripFilters): TripFilters =
+        if (filters.direction != null) filters else filters.copy(direction = defaultDirectionAt(LocalTime.now(clock)))
 
     private data class RefreshStatus(
         val isRefreshing: Boolean = false,

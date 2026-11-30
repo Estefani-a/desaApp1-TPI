@@ -11,13 +11,16 @@ import com.example.uniride.presentation.auth.DefaultLoginContent
 import com.example.uniride.presentation.auth.LoginContent
 import com.example.uniride.presentation.auth.authGraph
 import com.example.uniride.presentation.detail.detailGraph
-import com.example.uniride.presentation.feed.feedGraph
 import com.example.uniride.presentation.home.DefaultDriverHome
-import com.example.uniride.presentation.home.DriverHome
 import com.example.uniride.presentation.home.DefaultPassengerHome
-import com.example.uniride.presentation.home.PassengerHome
+import com.example.uniride.presentation.home.DriverHome
 import com.example.uniride.presentation.home.HomeRoute
+import com.example.uniride.presentation.home.PassengerHome
 import com.example.uniride.presentation.home.homeGraph
+import com.example.uniride.presentation.mytrip.myTripGraph
+import com.example.uniride.presentation.mytrips.DefaultMyTripsContent
+import com.example.uniride.presentation.mytrips.MyTripsContent
+import com.example.uniride.presentation.mytrips.myTripsGraph
 import com.example.uniride.presentation.profile.DefaultProfileContent
 import com.example.uniride.presentation.profile.ProfileContent
 import com.example.uniride.presentation.profile.profileGraph
@@ -34,7 +37,7 @@ data object MainGraphRoute
  * area adds its screens in its own `xxxGraph` file, not here.
  *
  * @param startDestination [AuthGraphRoute] without session, [MainGraphRoute] with one
- * @param passengerHome, [driverHome], [loginContent] and [profileContent] only exist so
+ * @param passengerHome, [driverHome], [myTripsContent], [loginContent] and [profileContent] only exist so
  * instrumented tests without Hilt can replace Hilt-backed screens
  */
 @Composable
@@ -45,6 +48,7 @@ fun UniRideNavHost(
     startDestination: Any = AuthGraphRoute,
     passengerHome: PassengerHome = DefaultPassengerHome,
     driverHome: DriverHome = DefaultDriverHome,
+    myTripsContent: MyTripsContent = DefaultMyTripsContent,
     loginContent: LoginContent = DefaultLoginContent,
     profileContent: ProfileContent = DefaultProfileContent,
 ) {
@@ -52,11 +56,12 @@ fun UniRideNavHost(
         authGraph(navController, loginContent = loginContent)
         navigation<MainGraphRoute>(startDestination = HomeRoute) {
             homeGraph(navController, appMode = { appMode }, passengerHome = passengerHome, driverHome = driverHome)
-            feedGraph(navController)
+            myTripsGraph(navController, appMode = { appMode }, myTripsContent = myTripsContent)
             detailGraph(navController)
             publishGraph(navController)
+            myTripGraph(navController)
             reservationsGraph(navController)
-            profileGraph(profileContent = profileContent)
+            profileGraph(navController, profileContent = profileContent)
         }
     }
 }

@@ -6,28 +6,41 @@ import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
 import com.example.uniride.domain.model.Campus
 import com.example.uniride.domain.model.CampusCode
+import com.example.uniride.domain.model.DomainFixtures
 import com.example.uniride.domain.model.DomainFixtures.trip
+import com.example.uniride.domain.model.ReservationId
+import com.example.uniride.domain.model.ReservationStatus
+import com.example.uniride.domain.model.PreferredMode
+import com.example.uniride.domain.model.Profile
 import com.example.uniride.domain.model.RejectedTrip
 import com.example.uniride.domain.model.Trip
 import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.model.TripStatus
+import com.example.uniride.domain.model.Vehicle
 import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
+import com.example.uniride.domain.usecase.profile.ObserveCurrentUserUseCase
 import com.example.uniride.domain.usecase.trip.DismissTripRejectionUseCase
 import com.example.uniride.domain.usecase.trip.ObservePendingTripIdsUseCase
+import com.example.uniride.domain.usecase.trip.ObserveRequestCountsUseCase
 import com.example.uniride.domain.usecase.trip.ObserveRejectedTripsUseCase
 import com.example.uniride.domain.usecase.trip.ObserveUpcomingDriverTripsUseCase
 import com.example.uniride.domain.usecase.trip.RefreshMyTripsUseCase
 import com.example.uniride.fake.FakeCampusRepository
 import com.example.uniride.fake.FakeNetworkMonitor
+import com.example.uniride.fake.FakeProfileRepository
+import com.example.uniride.fake.FakeReservationRepository
 import com.example.uniride.fake.FakeTripRepository
 import com.example.uniride.fake.MainDispatcherRule
+import com.example.uniride.fake.sampleUser
 import com.example.uniride.presentation.common.ContentState
+import com.example.uniride.presentation.common.Greeting
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -37,7 +50,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 
-/** C1 Inicio del conductor (RF02) with the offline scenarios of 12.1. "Now" is 2026-11-20 18:00. */
+/** Inicio del conductor (C1, C4, C6; RF02, RF04) with the offline scenarios of 12.1. "Now" is 2026-11-20 18:00. */
 class DriverHomeViewModelTest {
 
     @get:Rule
@@ -49,10 +62,22 @@ class DriverHomeViewModelTest {
     private val tomorrow = trip(date = LocalDate.of(2026, 11, 21), time = LocalTime.of(8, 0)).copy(id = TripId("tomorrow"))
 
     private val trips = FakeTripRepository()
+    private val reservations = FakeReservationRepository(currentUserId = DomainFixtures.DRIVER_ID.value)
     private val campuses = FakeCampusRepository().apply {
         campuses.value = listOf(Campus(CampusCode("MONSERRAT"), "Sede Monserrat", emptyList()))
     }
     private val network = FakeNetworkMonitor(initialOnline = true)
+    private val profiles = FakeProfileRepository(
+        sampleUser(
+            profile = Profile(
+                fullName = "Lucía Fernández",
+                career = "Ingeniería en Informática",
+                phone = "+5491155550000",
+                preferredMode = PreferredMode.CONDUCTOR,
+                vehicle = Vehicle("Volkswagen", "Gol Trend", "Gris", "AB123CD"),
+            ),
+        ),
+    )
 
     private fun TestScope.viewModel(): DriverHomeViewModel {
         val viewModel = DriverHomeViewModel(
@@ -60,8 +85,11 @@ class DriverHomeViewModelTest {
             observeRejectedTrips = ObserveRejectedTripsUseCase(trips),
             observePendingTripIds = ObservePendingTripIdsUseCase(trips),
             observeCampuses = ObserveCampusesUseCase(campuses),
+            observeRequestCounts = ObserveRequestCountsUseCase(reservations),
+            observeCurrentUser = ObserveCurrentUserUseCase(profiles),
+            clock = clock,
             observeConnectivity = ObserveConnectivityUseCase(network),
-            refreshMyTrips = RefreshMyTripsUseCase(trips),
+            refreshMyTrips = RefreshMyTripsUseCase(trips, reservations),
             dismissTripRejection = DismissTripRejectionUseCase(trips),
         )
         // uiState is WhileSubscribed: someone has to collect it, like the screen does
@@ -89,6 +117,17 @@ class DriverHomeViewModelTest {
     }
 
     @Test
+    fun `con un viaje publicado publicar otro abre la pantalla de publicar`() = runTest(mainDispatcherRule.testDispatcher) {
+        givenSavedTrips(tonight)
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.onAction(DriverHomeAction.PublishTrip)
+            assertEquals(DriverHomeEffect.NavigateToPublish, awaitItem())
+        }
+    }
+
+    @Test
     fun `un viaje publicado sin conexion aparece enseguida como pendiente y no bloquea la pantalla`() =
         runTest(mainDispatcherRule.testDispatcher) {
             network.setOnline(false)
@@ -104,15 +143,53 @@ class DriverHomeViewModelTest {
         }
 
     @Test
-    fun `no muestra los finalizados, los cancelados ni los que ya salieron`() = runTest(mainDispatcherRule.testDispatcher) {
+    fun `no muestra los finalizados, los cancelados ni los que salieron antes de hoy`() = runTest(mainDispatcherRule.testDispatcher) {
         givenSavedTrips(
             tonight,
             tomorrow.copy(id = TripId("finished"), status = TripStatus.FINALIZADO),
             tomorrow.copy(id = TripId("cancelled"), status = TripStatus.CANCELADO),
-            trip(time = LocalTime.of(9, 0)).copy(id = TripId("departed")),
+            trip(date = LocalDate.of(2026, 11, 19)).copy(id = TripId("departed")),
         )
 
         assertEquals(listOf(tonight), viewModel().content().trips)
+    }
+
+    @Test
+    fun `el viaje que ya salio sin finalizar no tapa al proximo que todavia no salio`() = runTest(mainDispatcherRule.testDispatcher) {
+        val departed = trip(time = LocalTime.of(14, 0)).copy(id = TripId("departed"))
+        givenSavedTrips(tonight, departed)
+
+        val viewModel = viewModel()
+
+        assertEquals(tonight, viewModel.uiState.value.nextTrip)
+        assertEquals(listOf(tonight, departed), viewModel.content().trips)
+    }
+
+    @Test
+    fun `el viaje que salio es el actual mientras no haya otro que no salio`() = runTest(mainDispatcherRule.testDispatcher) {
+        val departed = trip(time = LocalTime.of(14, 0)).copy(id = TripId("departed"))
+        givenSavedTrips(departed)
+        val viewModel = viewModel()
+        assertEquals(departed, viewModel.uiState.value.nextTrip)
+
+        givenSavedTrips(departed.copy(status = TripStatus.FINALIZADO))
+
+        assertNull(viewModel.uiState.value.nextTrip)
+    }
+
+    @Test
+    fun `el estado dice cuantas solicitudes esperan respuesta en cada viaje`() = runTest(mainDispatcherRule.testDispatcher) {
+        givenSavedTrips(tonight, tomorrow)
+        reservations.reservations.value = listOf(
+            DomainFixtures.reservation(ReservationStatus.PENDIENTE).copy(id = ReservationId("a"), tripId = tomorrow.id),
+            DomainFixtures.reservation(ReservationStatus.PENDIENTE).copy(id = ReservationId("b"), tripId = tomorrow.id),
+            DomainFixtures.reservation(ReservationStatus.ACEPTADA).copy(id = ReservationId("c"), tripId = tonight.id),
+        )
+
+        val content = viewModel().content()
+
+        assertEquals(2, content.pendingRequestsOf(tomorrow.id))
+        assertEquals(0, content.pendingRequestsOf(tonight.id))
     }
 
     @Test
@@ -272,6 +349,58 @@ class DriverHomeViewModelTest {
 
             viewModel.onAction(DriverHomeAction.OpenTrip("tonight"))
             assertEquals(DriverHomeEffect.NavigateToPanel("tonight"), awaitItem())
+        }
+    }
+
+    @Test
+    fun `el proximo viaje es el primero y los demas quedan debajo`() = runTest(mainDispatcherRule.testDispatcher) {
+        givenSavedTrips(tomorrow, tonight)
+
+        val state = viewModel().uiState.value
+
+        assertEquals(tonight, state.nextTrip)
+        assertEquals(listOf(tonight, tomorrow), (state.content as ContentState.Success).data.trips)
+    }
+
+    @Test
+    fun `sin viajes no hay proximo viaje y se ve el C1`() = runTest(mainDispatcherRule.testDispatcher) {
+        assertNull(viewModel().uiState.value.nextTrip)
+    }
+
+    @Test
+    fun `al finalizarse el viaje el siguiente pasa a ser el proximo`() = runTest(mainDispatcherRule.testDispatcher) {
+        givenSavedTrips(tonight, tomorrow)
+        val viewModel = viewModel()
+
+        givenSavedTrips(tonight.copy(status = TripStatus.FINALIZADO), tomorrow)
+
+        assertEquals(tomorrow, viewModel.uiState.value.nextTrip)
+    }
+
+    @Test
+    fun `saluda con el nombre y la hora, y trae el vehiculo del perfil para el C1`() =
+        runTest(mainDispatcherRule.testDispatcher) {
+            val state = viewModel().uiState.value
+
+            assertEquals(Greeting.AFTERNOON, state.greeting)
+            assertEquals("Lucía", state.firstName)
+            assertEquals("Gol Trend", state.vehicle?.model)
+        }
+
+    @Test
+    fun `sin vehiculo en el perfil el C1 lo sabe para ofrecer cargarlo`() = runTest(mainDispatcherRule.testDispatcher) {
+        profiles.currentUser.value = profiles.currentUser.value!!.let { it.copy(profile = it.profile.copy(vehicle = null)) }
+
+        assertNull(viewModel().uiState.value.vehicle)
+    }
+
+    @Test
+    fun `cargar el vehiculo emite el efecto para ir al perfil`() = runTest(mainDispatcherRule.testDispatcher) {
+        val viewModel = viewModel()
+
+        viewModel.effects.test {
+            viewModel.onAction(DriverHomeAction.EditVehicle)
+            assertEquals(DriverHomeEffect.NavigateToVehicle, awaitItem())
         }
     }
 }

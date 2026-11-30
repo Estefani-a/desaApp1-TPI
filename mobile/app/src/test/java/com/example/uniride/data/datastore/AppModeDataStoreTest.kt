@@ -7,14 +7,15 @@ import com.example.uniride.fake.InMemoryPreferencesDataStore
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** The mode chosen with the selector survives closing the app. */
 class AppModeDataStoreTest {
 
     @Test
-    fun `sin nada guardado es pasajero`() = runTest {
-        assertEquals(AppMode.PASAJERO, AppModeDataStore(InMemoryPreferencesDataStore()).observeAppMode().first())
+    fun `sin nada guardado todavia no eligio`() = runTest {
+        assertNull(AppModeDataStore(InMemoryPreferencesDataStore()).observeAppMode().first())
     }
 
     @Test
@@ -27,10 +28,10 @@ class AppModeDataStoreTest {
     }
 
     @Test
-    fun `un valor que no se puede leer es pasajero`() = runTest {
+    fun `un valor que no se puede leer cuenta como no elegido`() = runTest {
         val store = InMemoryPreferencesDataStore()
         store.edit { it[stringPreferencesKey("app_mode")] = "AMBOS" }
 
-        assertEquals(AppMode.PASAJERO, AppModeDataStore(store).observeAppMode().first())
+        assertNull(AppModeDataStore(store).observeAppMode().first())
     }
 }

@@ -6,7 +6,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.uniride.R
 import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
+import com.example.uniride.domain.model.ReservationRejection
 import com.example.uniride.domain.model.TripId
+import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
 import com.example.uniride.domain.usecase.reservation.CancelReservationUseCase
 import com.example.uniride.domain.usecase.reservation.DismissReservationRejectionUseCase
@@ -16,11 +18,12 @@ import com.example.uniride.domain.usecase.reservation.RequestSeatResult
 import com.example.uniride.domain.usecase.reservation.RequestSeatUseCase
 import com.example.uniride.domain.usecase.reservation.ReservationChangeResult
 import com.example.uniride.domain.usecase.reservation.TripDetail
+import com.example.uniride.domain.validation.SeatRequestDecision
 import com.example.uniride.presentation.common.ContentState
 import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
-import com.example.uniride.presentation.reservations.messageRes
-import com.example.uniride.presentation.reservations.passengerMessageRes
+import com.example.uniride.presentation.common.messageRes
+import com.example.uniride.presentation.common.passengerMessageRes
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -29,26 +32,31 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import java.time.Clock
+import java.time.LocalDate
 import javax.inject.Inject
 
 /**
- * B3 Detalle del viaje and B6 Mi viaje (RF04). Both show a trip with the user's reservation on
- * it, so they share this ViewModel; the route only changes the title. Everything is read from the
- * phone, so a confirmed trip is readable offline (12.1); the server is only asked for news.
+ * B3 Detalle del viaje (RF04): the trip with the reservation of the user on it, to ask for a seat
+ * or cancel. B6 Mi viaje has its own ViewModel. Everything is read from the phone, so a confirmed
+ * trip is readable offline (12.1); the server is only asked for news.
  */
 @HiltViewModel
 class TripDetailViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
     observeTripDetail: ObserveTripDetailUseCase,
+    observeCampuses: ObserveCampusesUseCase,
     private val observeConnectivity: ObserveConnectivityUseCase,
     private val refreshTripDetail: RefreshTripDetailUseCase,
     private val requestSeat: RequestSeatUseCase,
     private val cancelReservation: CancelReservationUseCase,
     private val dismissRejection: DismissReservationRejectionUseCase,
+    private val clock: Clock,
 ) : ViewModel() {
 
     /** Both routes ([TripDetailRoute] and `MyTripRoute`) carry the trip as `tripId`. */
@@ -67,14 +75,19 @@ class TripDetailViewModel @Inject constructor(
         observeConnectivity(),
         refresh,
         form,
-    ) { detail, isOnline, refreshStatus, formStatus ->
+        observeCampuses(),
+    ) { detail, isOnline, refreshStatus, formStatus, campuses ->
         TripDetailUiState(
             content = contentFor(detail, refreshStatus),
             isOffline = !isOnline,
             isSubmitting = formStatus.isSubmitting,
             isConfirmingCancel = formStatus.isConfirmingCancel,
+            isConfirmingRequest = formStatus.isConfirmingRequest,
+            isNoSeatsConflict = formStatus.noSeatsFound || detail?.rejection == ReservationRejection.NO_SEATS,
+            campusNames = campuses.associate { it.code to it.name },
+            today = LocalDate.now(clock),
         )
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TripDetailUiState())
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TripDetailUiState(today = LocalDate.now(clock)))
 
     init {
         refresh()
@@ -84,7 +97,13 @@ class TripDetailViewModel @Inject constructor(
     fun onAction(action: TripDetailAction) {
         when (action) {
             TripDetailAction.Refresh -> refresh()
-            TripDetailAction.RequestSeat -> submit { requestSeat() }
+            TripDetailAction.RequestSeat -> form.update { it.copy(isConfirmingRequest = true) }
+            TripDetailAction.DismissRequest -> form.update { it.copy(isConfirmingRequest = false) }
+            TripDetailAction.ConfirmRequest -> {
+                form.update { it.copy(isConfirmingRequest = false) }
+                submit { requestSeat() }
+            }
+            TripDetailAction.ViewOtherTrips -> viewOtherTrips()
             TripDetailAction.AskCancel -> form.update { it.copy(isConfirmingCancel = true) }
             TripDetailAction.DismissCancel -> form.update { it.copy(isConfirmingCancel = false) }
             TripDetailAction.ConfirmCancel -> {
@@ -98,11 +117,35 @@ class TripDetailViewModel @Inject constructor(
         }
     }
 
+    /**
+     * B3a confirmed. The request is saved on the phone either way (Offline First). With
+     * connection the Home shows it (B4); without it the user stays here and is told it will be
+     * sent later (B3b), and the button turns into "Pendiente de envío".
+     */
     private suspend fun requestSeat() {
         when (val result = requestSeat(tripId)) {
-            is RequestSeatResult.Requested -> send(TripDetailEffect.NavigateToSeatRequested(tripId.value))
-            is RequestSeatResult.NotAllowed -> result.reason.messageRes?.let { send(TripDetailEffect.ShowMessage(it)) }
+            is RequestSeatResult.Requested ->
+                if (observeConnectivity().first()) {
+                    send(TripDetailEffect.NavigateToHome)
+                } else {
+                    send(TripDetailEffect.ShowMessage(R.string.detail_request_saved_offline))
+                }
+            is RequestSeatResult.NotAllowed ->
+                if (result.reason == SeatRequestDecision.NO_SEATS) {
+                    form.update { it.copy(noSeatsFound = true) }
+                } else {
+                    result.reason.messageRes?.let { send(TripDetailEffect.ShowMessage(it)) }
+                }
             is RequestSeatResult.Failed -> send(TripDetailEffect.ShowMessage(result.error.messageRes()))
+        }
+    }
+
+    /** "Ver otros viajes" of B3c: the notice is read, so it is dismissed for good. */
+    private fun viewOtherTrips() {
+        form.update { it.copy(noSeatsFound = false) }
+        viewModelScope.launch {
+            currentDetail()?.takeIf { it.rejection != null }?.myReservation?.let { dismissRejection(it.id) }
+            _effects.send(TripDetailEffect.NavigateToHome)
         }
     }
 
@@ -177,6 +220,9 @@ class TripDetailViewModel @Inject constructor(
     private data class FormStatus(
         val isSubmitting: Boolean = false,
         val isConfirmingCancel: Boolean = false,
+        val isConfirmingRequest: Boolean = false,
+        /** The phone itself found the trip full when the user confirmed. */
+        val noSeatsFound: Boolean = false,
     )
 
     companion object {

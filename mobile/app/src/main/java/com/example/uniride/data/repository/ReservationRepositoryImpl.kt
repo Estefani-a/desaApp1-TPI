@@ -15,17 +15,18 @@ import com.example.uniride.domain.model.ReservationId
 import com.example.uniride.domain.model.ReservationRejection
 import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.model.TripId
+import com.example.uniride.domain.model.publicNameOf
 import com.example.uniride.domain.repository.ReservationRepository
+import java.time.Clock
+import java.util.UUID
+import javax.inject.Inject
+import javax.inject.Singleton
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import java.time.Clock
-import java.util.UUID
-import javax.inject.Inject
-import javax.inject.Singleton
 
 /**
  * [ReservationRepository] over Room, the single source of truth (CONVENCIONES §6.1).
@@ -44,6 +45,7 @@ class ReservationRepositoryImpl @Inject constructor(
     private val userDao: UserDao,
     private val remote: ReservationRemoteDataSource,
     private val rejections: ReservationRejectionStore,
+    private val dismissedEnded: DismissedEndedReservationStore,
     private val syncScheduler: SyncScheduler,
     private val clock: Clock,
 ) : ReservationRepository {
@@ -63,6 +65,16 @@ class ReservationRepositoryImpl @Inject constructor(
             }
         }.distinctUntilChanged()
 
+    override fun observePendingRequestCounts(): Flow<Map<TripId, Int>> =
+        currentUserId().flatMapLatest { userId ->
+            if (userId == null) {
+                flowOf(emptyMap())
+            } else {
+                reservationDao.observeCountByTrip(ReservationStatus.PENDIENTE, excludedPassengerId = userId)
+                    .map { rows -> rows.associate { TripId(it.tripId) to it.total } }
+            }
+        }.distinctUntilChanged()
+
     override fun observeMyReservations(): Flow<List<Reservation>> =
         currentUserId().flatMapLatest { userId ->
             if (userId == null) {
@@ -79,9 +91,14 @@ class ReservationRepositoryImpl @Inject constructor(
 
     override fun observeRejections(): Flow<Map<ReservationId, ReservationRejection>> = rejections.observe()
 
-    override suspend fun dismissRejection(reservationId: ReservationId) {
-        rejections.remove(reservationId)
-    }
+    // The stores write to DataStore, which can throw IOException: it becomes a DataError, not a crash
+    override suspend fun dismissRejection(reservationId: ReservationId): AppResult<Unit> =
+        safeApiCall { rejections.remove(reservationId) }
+
+    override fun observeDismissedEnded(): Flow<Set<ReservationId>> = dismissedEnded.observe()
+
+    override suspend fun dismissEnded(reservationId: ReservationId): AppResult<Unit> =
+        safeApiCall { dismissedEnded.add(reservationId) }
 
     override suspend fun refreshTripReservations(tripId: TripId): AppResult<Unit> = safeApiCall {
         reservationDao.upsertFromServer(remote.getTripReservations(tripId.value).map { it.toDomain().toEntity(isSync = true) })
@@ -97,7 +114,7 @@ class ReservationRepositoryImpl @Inject constructor(
             reservationId = UUID.randomUUID().toString(),
             tripId = tripId.value,
             passengerId = user.id,
-            passengerName = publicName(user.fullName),
+            passengerName = publicNameOf(user.fullName),
             passengerRating = user.ratingAvg,
             // RNF07: the own phone is not part of the request; the server decides who sees it
             passengerPhone = null,
@@ -139,13 +156,5 @@ class ReservationRepositoryImpl @Inject constructor(
     private fun <T, R> AppResult<T>.map(transform: (T) -> R): AppResult<R> = when (this) {
         is AppResult.Success -> AppResult.Success(transform(data))
         is AppResult.Failure -> this
-    }
-
-    private companion object {
-        /** How others see the user until the server answers: "Lucía F." (RNF07, docs/API.md §3.2). */
-        fun publicName(fullName: String): String {
-            val parts = fullName.trim().split(Regex("\\s+"))
-            return if (parts.size < 2) parts.first() else "${parts.first()} ${parts.last().first()}."
-        }
     }
 }

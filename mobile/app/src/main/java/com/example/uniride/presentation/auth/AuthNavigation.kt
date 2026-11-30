@@ -12,7 +12,6 @@ import com.example.uniride.presentation.auth.login.LoginRoute as LoginScreenRout
 import com.example.uniride.presentation.auth.register.RegisterRoute as RegisterScreenRoute
 import com.example.uniride.presentation.auth.resetpassword.ForgotPasswordRoute as ForgotPasswordScreenRoute
 import com.example.uniride.presentation.auth.resetpassword.ResetPasswordRoute as ResetPasswordScreenRoute
-import com.example.uniride.presentation.auth.welcome.WelcomeScreen
 import com.example.uniride.presentation.navigation.MainGraphRoute
 import kotlinx.serialization.Serializable
 
@@ -20,31 +19,31 @@ import kotlinx.serialization.Serializable
 @Serializable
 data object AuthGraphRoute
 
-/** A1 Bienvenida. */
-@Serializable
-data object WelcomeRoute
-
-/** A2 Login. */
+/** A2 Login: start of the app without a session (the Figma has no welcome screen). */
 @Serializable
 data object LoginRoute
 
-/** A3 Registro. */
+/** A3 Registro (datos de acceso) and A4 (perfil): one destination, the step lives in RegisterUiState. */
 @Serializable
 data object RegisterRoute
 
-/** A4 Revisá tu correo after registering or when resending activation (CONVENCIONES §7.6). */
+/**
+ * A5 Verificá tu correo after registering, or after the activation mail was sent again from A2d
+ * (CONVENCIONES §7.6). It only carries the [email]: whoever navigates here has already sent the mail,
+ * so the screen starts its countdown to send it again.
+ */
 @Serializable
 data class CheckEmailRoute(val email: String = "")
 
-/** A6 Recuperar contraseña: asks for the email to send the reset link. */
+/** A7 Recuperar contraseña (and A8, the same destination once the mail is sent): asks for the email. */
 @Serializable
 data object ForgotPasswordRoute
 
-/** A7 Nueva contraseña. Opened from the reset link of the email, which brings [resetCode] (docs/API.md §8). */
+/** A9 Nueva contraseña. Opened from the reset link of the email, which brings [resetCode] (docs/API.md §8). */
 @Serializable
 data class ResetPasswordRoute(val resetCode: String)
 
-/** A5 Activar cuenta. Opened from the activation link of the email, which brings [activationCode] (docs/API.md §8). */
+/** A6 Cuenta activada. Opened from the activation link of the email, which brings [activationCode] (docs/API.md §8). */
 @Serializable
 data class ActivateAccountRoute(val activationCode: String)
 
@@ -53,20 +52,18 @@ data class ActivateAccountRoute(val activationCode: String)
  * [LoginScreenRoute] with a plain composable; the app always uses [DefaultLoginContent].
  */
 typealias LoginContent = @Composable (
-    onBack: () -> Unit,
     onForgotPasswordClick: () -> Unit,
     onRegisterClick: () -> Unit,
-    onResendActivationClick: (email: String) -> Unit,
+    onActivationResent: (email: String) -> Unit,
     onLoginSuccess: () -> Unit,
 ) -> Unit
 
 val DefaultLoginContent: LoginContent =
-    { onBack, onForgotPasswordClick, onRegisterClick, onResendActivationClick, onLoginSuccess ->
+    { onForgotPasswordClick, onRegisterClick, onActivationResent, onLoginSuccess ->
         LoginScreenRoute(
-            onBack = onBack,
             onForgotPasswordClick = onForgotPasswordClick,
             onRegisterClick = onRegisterClick,
-            onResendActivationClick = onResendActivationClick,
+            onActivationResent = onActivationResent,
             onLoginSuccess = onLoginSuccess,
         )
     }
@@ -75,18 +72,12 @@ fun NavGraphBuilder.authGraph(
     navController: NavController,
     loginContent: LoginContent = DefaultLoginContent,
 ) {
-    navigation<AuthGraphRoute>(startDestination = WelcomeRoute) {
-        composable<WelcomeRoute> {
-            WelcomeScreen(
-                onLoginClick = { navController.navigate(LoginRoute) },
-                onRegisterClick = { navController.navigate(RegisterRoute) },
-            )
-        }
+    navigation<AuthGraphRoute>(startDestination = LoginRoute) {
         composable<LoginRoute> {
             loginContent(
-                { navController.popBackStack() },
                 { navController.navigate(ForgotPasswordRoute) },
                 { navController.navigate(RegisterRoute) },
+                // A2d: "Reenviar enlace" sends the mail from the login and then opens A5
                 { email -> navController.navigate(CheckEmailRoute(email = email)) },
                 { navController.navigateToMain() },
             )
@@ -114,7 +105,7 @@ fun NavGraphBuilder.authGraph(
                 onBack = { navController.popBackStack() },
                 onGoToLogin = {
                     navController.navigate(LoginRoute) {
-                        popUpTo<WelcomeRoute>()
+                        popUpTo<LoginRoute> { inclusive = true }
                         launchSingleTop = true
                     }
                 },
@@ -123,7 +114,14 @@ fun NavGraphBuilder.authGraph(
         composable<ForgotPasswordRoute> {
             ForgotPasswordScreenRoute(
                 onBack = { navController.popBackStack() },
-                onBackToLogin = { navController.popBackStack() },
+                onBackToLogin = {
+                    if (!navController.popBackStack<LoginRoute>(inclusive = false)) {
+                        navController.navigate(LoginRoute) {
+                            popUpTo<ForgotPasswordRoute> { inclusive = true }
+                            launchSingleTop = true
+                        }
+                    }
+                },
             )
         }
         composable<ResetPasswordRoute>(
@@ -134,7 +132,13 @@ fun NavGraphBuilder.authGraph(
             ResetPasswordScreenRoute(
                 onGoToLogin = {
                     navController.navigate(LoginRoute) {
-                        popUpTo<WelcomeRoute>()
+                        popUpTo<LoginRoute> { inclusive = true }
+                        launchSingleTop = true
+                    }
+                },
+                onRequestNewLink = {
+                    navController.navigate(ForgotPasswordRoute) {
+                        popUpTo<ResetPasswordRoute> { inclusive = true }
                         launchSingleTop = true
                     }
                 },
@@ -149,7 +153,7 @@ fun NavGraphBuilder.authGraph(
                 onActivated = { navController.navigateToMain() },
                 onGoToLogin = {
                     navController.navigate(LoginRoute) {
-                        popUpTo<WelcomeRoute>()
+                        popUpTo<LoginRoute> { inclusive = true }
                         launchSingleTop = true
                     }
                 },

@@ -1,13 +1,15 @@
 package com.example.uniride.presentation.reservations
 
-import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.uniride.R
 import com.example.uniride.core.result.AppResult
 import com.example.uniride.core.result.DataError
+import com.example.uniride.domain.model.Campus
 import com.example.uniride.domain.model.ReservationId
+import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.model.TripId
+import com.example.uniride.domain.usecase.campus.ObserveCampusesUseCase
 import com.example.uniride.domain.usecase.connectivity.ObserveConnectivityUseCase
 import com.example.uniride.domain.usecase.reservation.DismissReservationRejectionUseCase
 import com.example.uniride.domain.usecase.reservation.DriverPanel
@@ -15,9 +17,15 @@ import com.example.uniride.domain.usecase.reservation.ObserveDriverPanelUseCase
 import com.example.uniride.domain.usecase.reservation.RefreshDriverPanelUseCase
 import com.example.uniride.domain.usecase.reservation.ReservationChangeResult
 import com.example.uniride.domain.usecase.reservation.RespondToRequestUseCase
+import com.example.uniride.domain.usecase.trip.FinishTripUseCase
+import com.example.uniride.presentation.common.AppMessages
 import com.example.uniride.presentation.common.ContentState
+import com.example.uniride.presentation.common.driverMessageRes
 import com.example.uniride.presentation.common.messageRes
 import com.example.uniride.presentation.common.toContentError
+import dagger.assisted.Assisted
+import dagger.assisted.AssistedFactory
+import dagger.assisted.AssistedInject
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
@@ -30,41 +38,64 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import javax.inject.Inject
 
 /**
  * C4 Panel del conductor (RF04): the requests of a trip, answered from the phone. An answer is
  * saved right away (offline too) and sent by the sync; if the server does not take it, the
- * request shows why.
+ * request shows why. It also holds what the panel opens over the list: the profile of a request
+ * (C5), the confirmation to reject (C5a) and the one to finish the trip (C7).
+ *
+ * The trip is a parameter ([Factory]) and not a route argument, because the Inicio of the driver
+ * shows the panel of its next trip without navigating to it.
  */
-@HiltViewModel
-class DriverPanelViewModel @Inject constructor(
-    savedStateHandle: SavedStateHandle,
+@HiltViewModel(assistedFactory = DriverPanelViewModel.Factory::class)
+class DriverPanelViewModel @AssistedInject constructor(
+    @Assisted tripIdValue: String,
     observeDriverPanel: ObserveDriverPanelUseCase,
+    observeCampuses: ObserveCampusesUseCase,
     private val observeConnectivity: ObserveConnectivityUseCase,
     private val refreshDriverPanel: RefreshDriverPanelUseCase,
     private val respondToRequest: RespondToRequestUseCase,
+    private val finishTrip: FinishTripUseCase,
     private val dismissRejection: DismissReservationRejectionUseCase,
+    private val appMessages: AppMessages,
 ) : ViewModel() {
 
-    private val tripId = TripId(checkNotNull(savedStateHandle.get<String>(TRIP_ID_KEY)) { "Falta tripId en la ruta" })
+    @AssistedFactory
+    interface Factory {
+        fun create(tripIdValue: String): DriverPanelViewModel
+    }
+
+    private val tripId = TripId(tripIdValue)
 
     private val refresh = MutableStateFlow(RefreshStatus())
     private val answering = MutableStateFlow<String?>(null)
+    private val overlays = MutableStateFlow(Overlays())
 
     private val _effects = Channel<DriverPanelEffect>(Channel.BUFFERED)
     val effects: Flow<DriverPanelEffect> = _effects.receiveAsFlow()
 
     val uiState: StateFlow<DriverPanelUiState> = combine(
         observeDriverPanel(tripId),
+        observeCampuses(),
         observeConnectivity(),
         refresh,
         answering,
-    ) { panel, isOnline, refreshStatus, answeringId ->
+        overlays,
+    ) { values ->
+        @Suppress("UNCHECKED_CAST")
+        val campuses = values[1] as List<Campus>
+        val refreshStatus = values[3] as RefreshStatus
+        val overlay = values[5] as Overlays
         DriverPanelUiState(
-            content = contentFor(panel, refreshStatus),
-            isOffline = !isOnline,
-            answeringId = answeringId,
+            content = contentFor(values[0] as DriverPanel?, refreshStatus),
+            isOffline = !(values[2] as Boolean),
+            answeringId = values[4] as String?,
+            campusNames = campuses.associate { it.code to it.name },
+            profileId = overlay.profileId,
+            rejectingId = overlay.rejectingId,
+            isConfirmingFinish = overlay.isConfirmingFinish,
+            isFinishing = overlay.isFinishing,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), DriverPanelUiState())
 
@@ -77,10 +108,58 @@ class DriverPanelViewModel @Inject constructor(
         when (action) {
             DriverPanelAction.Refresh -> refresh()
             DriverPanelAction.OpenTrip -> send(DriverPanelEffect.NavigateToTrip(tripId.value))
-            is DriverPanelAction.Accept -> respond(action.reservationId, accept = true)
-            is DriverPanelAction.Reject -> respond(action.reservationId, accept = false)
+            is DriverPanelAction.Accept -> {
+                overlays.update { it.copy(profileId = null) }
+                respond(action.reservationId, accept = true)
+            }
+            is DriverPanelAction.AskReject ->
+                overlays.update { it.copy(profileId = null, rejectingId = action.reservationId) }
+            DriverPanelAction.DismissReject -> overlays.update { it.copy(rejectingId = null) }
+            DriverPanelAction.ConfirmReject -> confirmReject()
+            is DriverPanelAction.OpenProfile -> overlays.update { it.copy(profileId = action.reservationId) }
+            DriverPanelAction.CloseProfile -> overlays.update { it.copy(profileId = null) }
+            DriverPanelAction.AskFinish -> overlays.update { it.copy(isConfirmingFinish = true) }
+            DriverPanelAction.DismissFinish -> overlays.update { it.copy(isConfirmingFinish = false) }
+            DriverPanelAction.ConfirmFinish -> finish()
+            is DriverPanelAction.Call -> contactPhone(action.reservationId)?.let { send(DriverPanelEffect.Dial(it)) }
+            is DriverPanelAction.Message ->
+                contactPhone(action.reservationId)?.let { send(DriverPanelEffect.OpenWhatsApp(it)) }
             is DriverPanelAction.DismissRejection -> viewModelScope.launch {
                 dismissRejection(ReservationId(action.reservationId))
+            }
+        }
+    }
+
+    private fun confirmReject() {
+        val reservationId = overlays.value.rejectingId ?: return
+        overlays.update { it.copy(rejectingId = null) }
+        respond(reservationId, accept = false)
+    }
+
+    /** RNF07: the phone of a passenger is only used when its reservation is accepted. */
+    private fun contactPhone(reservationId: String): String? {
+        val panel = (uiState.value.content as? ContentState.Success)?.data ?: return null
+        val reservation = panel.requests.map { it.reservation }.firstOrNull { it.id.value == reservationId }
+        return reservation?.takeIf { it.status == ReservationStatus.ACEPTADA }?.passenger?.phone
+    }
+
+    /** Online only: the server decides. Without connection the trip stays as it was. */
+    private fun finish() {
+        if (overlays.value.isFinishing) return
+        overlays.update { it.copy(isConfirmingFinish = false, isFinishing = true) }
+        viewModelScope.launch {
+            try {
+                when (val result = finishTrip(tripId)) {
+                    is AppResult.Success -> {
+                        // To the shell and not to this screen: in the Inicio the finished trip leaves the
+                        // list and this ViewModel is replaced before an effect would be read
+                        appMessages.post(R.string.driver_panel_finished)
+                        send(DriverPanelEffect.TripFinished)
+                    }
+                    is AppResult.Failure -> send(DriverPanelEffect.ShowMessage(result.error.messageRes()))
+                }
+            } finally {
+                overlays.update { it.copy(isFinishing = false) }
             }
         }
     }
@@ -142,13 +221,16 @@ class DriverPanelViewModel @Inject constructor(
         }
     }
 
+    private data class Overlays(
+        val profileId: String? = null,
+        val rejectingId: String? = null,
+        val isConfirmingFinish: Boolean = false,
+        val isFinishing: Boolean = false,
+    )
+
     private data class RefreshStatus(
         val isRefreshing: Boolean = false,
         val hasRefreshed: Boolean = false,
         val lastError: DataError? = null,
     )
-
-    companion object {
-        const val TRIP_ID_KEY = "tripId"
-    }
 }

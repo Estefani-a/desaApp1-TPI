@@ -1,23 +1,27 @@
 package com.example.uniride.domain.usecase.reservation
 
+import com.example.uniride.domain.model.PassengerTripStage
 import com.example.uniride.domain.model.Reservation
 import com.example.uniride.domain.model.ReservationRejection
+import com.example.uniride.domain.model.ReservationStatus
 import com.example.uniride.domain.model.Trip
 import com.example.uniride.domain.model.TripId
 import com.example.uniride.domain.repository.ProfileRepository
 import com.example.uniride.domain.repository.ReservationRepository
 import com.example.uniride.domain.repository.TripRepository
+import com.example.uniride.domain.usecase.minuteTicks
 import com.example.uniride.domain.validation.SeatRequestDecision
 import com.example.uniride.domain.validation.SeatRequestRule
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.distinctUntilChanged
 import java.time.Clock
 import java.time.LocalDateTime
 import javax.inject.Inject
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 
 /** Everything the trip detail (B3) shows for the user who looks at it. */
 data class TripDetail(
+    /** The trip as the user may see it: the plate and the phone only with a confirmed seat (RNF07). */
     val trip: Trip,
     /** The user's reservation on the trip (the active one, or the latest), or `null`. */
     val myReservation: Reservation?,
@@ -32,6 +36,15 @@ data class TripDetail(
 ) {
     /** "Cancelar" is offered while the reservation is active and the trip did not start. */
     val canCancel: Boolean get() = myReservation?.canBeCancelled == true && !hasStarted
+
+    /** Where the trip stands for the passenger: the same classification as the Inicio. */
+    val stage: PassengerTripStage get() = PassengerTripStage.of(trip.status, myReservation?.status, hasStarted)
+
+    /** The user's seat is confirmed: the contact of the driver may be shown (RNF07). */
+    val isAccepted: Boolean get() = myReservation?.status == ReservationStatus.ACEPTADA
+
+    /** Phone to call or write to: `null` unless the seat is confirmed and the phone is known. */
+    val contactPhone: String? get() = trip.driver.phone?.takeIf { isAccepted && it.isNotBlank() }
 }
 
 /**
@@ -57,14 +70,17 @@ class ObserveTripDetailUseCase @Inject constructor(
             tripRepository.observePendingTripIds(),
             reservationRepository.observePendingReservationIds(),
             reservationRepository.observeRejections(),
-        ) { (trip, mine, user), pendingTrips, pendingReservations, rejections ->
+            clock.minuteTicks(),
+        ) { (trip, mine, user), pendingTrips, pendingReservations, rejections, _ ->
             if (trip == null) return@combine null
             val now = LocalDateTime.now(clock)
             val userId = user?.id
+            val isDriver = userId != null && trip.isDrivenBy(userId)
             TripDetail(
-                trip = trip,
+                // The driver sees their own trip as it is; anyone else, only what the seat allows
+                trip = if (isDriver) trip else trip.visibleTo(mine?.status),
                 myReservation = mine,
-                isDriver = userId != null && trip.isDrivenBy(userId),
+                isDriver = isDriver,
                 seatRequest = SeatRequestRule.evaluate(trip, userId, mine, now),
                 hasStarted = trip.schedule.hasDepartedAt(now),
                 isPendingSync = trip.id in pendingTrips || (mine != null && mine.id in pendingReservations),
