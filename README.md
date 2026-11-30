@@ -2,6 +2,21 @@
 
 **UniRide** conecta a estudiantes de UADE que van en auto a la facultad con compañeros que hacen el mismo trayecto. El conductor publica un viaje a o desde una sede, los pasajeros lo encuentran filtrando por sede, sentido, fecha y turno, piden un asiento y el conductor acepta o rechaza. La app funciona sin conexión: lo que se hace offline se guarda y se manda solo cuando vuelve la red.
 
+| | |
+| --- | --- |
+| **Problema** | Muchos estudiantes hacen el mismo trayecto, a la misma sede y en el mismo turno, cada uno por su cuenta. Hoy, coordinar un viaje compartido depende de grupos de mensajería sin estructura: la información se pierde, no hay forma de saber si quedan lugares y se comparten datos personales con desconocidos. |
+| **Usuario** | Estudiante de UADE, como conductor con auto propio o como pasajero. Usa la app en movimiento y en ratos cortos, muchas veces en subsuelos o aulas sin señal. |
+| **Solución** | Una app móvil, solo para cuentas `@uade.edu.ar`, para publicar, buscar y reservar viajes a las sedes, con confirmación del conductor y aviso inmediato por push. |
+| **Valor** | Menos gasto y menos tiempo de viaje para el estudiante. Confianza, porque todos pertenecen a la misma comunidad verificada. La patente y el teléfono solo se comparten cuando la reserva está confirmada (RNF07). |
+
+**Diseño (Figma):** [UniRide · TPO](https://www.figma.com/design/6a7NQ9E6bhcbygbsSJhRGe/UniRide-%C2%B7-TPO). Incluye:
+- el mockup con todas las pantallas y sus estados;
+- la guía visual de alta fidelidad (paleta, tipografía y componentes);
+- el flujo de pantallas;
+- los diagramas de arquitectura, topología y Offline First.
+
+Los códigos de pantalla que aparecen en este README (A2, B3, C4…) son los del Figma.
+
 Trabajo Práctico Obligatorio de **Desarrollo de Aplicaciones I**, Universidad Argentina de la Empresa (UADE).
 
 ---
@@ -93,6 +108,34 @@ GitHub Actions corre los tests unitarios y el lint de la app y `mvn verify` del 
 
 ---
 
+## Tecnologías
+
+| Tecnología | Para qué se usa |
+| --- | --- |
+| **Kotlin + Jetpack Compose (Material 3)** | UI declarativa. El tema sigue la guía de alta fidelidad del Figma, con Plus Jakarta Sans incluida en el APK. |
+| **Navigation Compose** | Rutas tipadas (`@Serializable`) que solo llevan ids. Un subgrafo por área. |
+| **ViewModel + StateFlow + Coroutines/Flow** | Estado de cada pantalla y observación reactiva de Room. El I/O corre en un `DispatchersProvider` inyectado, nunca en el hilo principal (RNF04). |
+| **Hilt** | Inyección de dependencias. Permite cambiar el backend real por el falso y testear sin Android. |
+| **Room** | Fuente única de verdad de la app (RNF02): perfil, catálogo de viajes, reservas y escrituras pendientes. |
+| **Retrofit + OkHttp + Moshi** | Cliente de la API REST. Todos los pedidos pasan por `safeApiCall`, que traduce los errores a `DataError`. |
+| **WorkManager** | Envía las escrituras hechas sin conexión cuando vuelve la red, con backoff (Offline First), y reintenta la subida del token de push. |
+| **DataStore** | Preferencias: últimos filtros, modo elegido, avisos descartados y si ya se pidió el permiso de notificaciones. |
+| **Keystore + Tink** | Cifra el JWT de la sesión. El token no se guarda en ningún otro lado. |
+| **Firebase Cloud Messaging** | Push de nueva solicitud, aceptación y rechazo, con el permiso pedido en contexto (RNF08). |
+| **Spring Boot 3.5 + Java 21 + PostgreSQL 16** | Backend: API REST, reglas de negocio, transacciones con bloqueo para las vacantes, JWT, correo y envío de push con Firebase Admin. |
+| **Docker Compose + Mailpit** | Levantan con un solo comando la base, el backend y un servidor de correo de prueba. |
+| **JUnit, Turbine, Compose UI Test, MockMvc** | Tests unitarios de dominio y ViewModels, tests de Room y de navegación en el dispositivo, y tests del backend. |
+| **GitHub Actions** | CI en cada PR: build, Lint y tests de la app, y `mvn verify` del backend. |
+
+**Capacidades del dispositivo que usa la app:**
+- notificaciones push con el permiso pedido en contexto;
+- enlaces profundos (`uniride://`) para activar la cuenta y restablecer la contraseña desde el correo;
+- llamar o abrir WhatsApp con el contacto del viaje confirmado, y abrir la app de correo;
+- trabajo en segundo plano con WorkManager;
+- almacenamiento cifrado con el Keystore.
+
+---
+
 ## Arquitectura
 
 ### App
@@ -119,8 +162,9 @@ mobile/app/src/main/java/com/example/uniride/
 │   ├── mapper/      Entity ↔ dominio ↔ DTO
 │   └── repository/  Implementaciones
 ├── di/              Módulos de Hilt
-└── presentation/    Una carpeta por área (auth, feed, detail, publish, reservations…),
-                     más common (componentes), navigation y theme
+└── presentation/    Una carpeta por área (auth, feed, passenger, detail, mytrip, mytrips,
+                     driver, publish, reservations, profile, push), más common
+                     (componentes compartidos), navigation y theme
 ```
 
 - **Offline First.** Room es la única fuente de verdad: las pantallas observan un `Flow` de Room y nunca la respuesta de la API. La API solo actualiza Room.
@@ -131,8 +175,19 @@ mobile/app/src/main/java/com/example/uniride/
 
   Si el servidor lo rechaza (por ejemplo, ya no quedan asientos), la pantalla muestra el motivo.
 - **Pantallas.** Cada pantalla tiene un `XxxUiState` expuesto como `StateFlow`, una entrada única `onAction(XxxAction)` y efectos de una vez (navegar, mostrar un mensaje) por `Channel`. `XxxRoute` obtiene el ViewModel; `XxxScreen` no tiene estado y tiene `@Preview`. Todas resuelven cargando, contenido, vacío, error y sin conexión.
-- **Navegación.** Navigation Compose con rutas tipadas (`@Serializable`) que solo llevan ids. Un subgrafo por área y una barra inferior que cambia según el modo, pasajero o conductor. `AppViewModel` decide dónde arranca la app según haya sesión o no.
+- **Navegación.** Navigation Compose con rutas tipadas (`@Serializable`) que solo llevan ids, con un subgrafo por área.
+  - La barra inferior es la del Figma, **Inicio · Mis viajes · Perfil**, y el selector **Pasajero | Conductor** está arriba. El contenido de Inicio y de Mis viajes cambia según el modo.
+  - `AppViewModel` decide dónde arranca la app: el splash mientras resuelve la sesión, el login si no hay sesión y, si la hay, el modo elegido o el habitual del perfil.
+- **Reglas en el dominio.** Las reglas de negocio viven en casos de uso y modelos del dominio, no en los ViewModels:
+  - `TripDraftRule`: valida la publicación.
+  - `SeatRequestRule`: decide cuándo se puede pedir un asiento.
+  - `PassengerTripStage`: calcula la etapa del viaje del pasajero, la misma en Inicio, Mi viaje y Mis viajes.
+  - `Trip.visibleTo`: aplica RNF07.
+  - `Trip.isUpcomingAt`: define hasta cuándo un viaje es "próximo".
 - **Sesión.** El JWT vive solo en `SessionTokenStore`, cifrado con Keystore + Tink. Un 401 en cualquier pedido, también desde el `SyncWorker`, cierra la sesión y borra los datos locales.
+- **Catálogo sin conexión (regla 11.2).** El feed guarda en Room el último catálogo consultado.
+  - Un refresco completo reemplaza el catálogo, pero conserva los viajes sin sincronizar, los que tienen una reserva del usuario (en cualquier estado) y los que maneja el usuario.
+  - Así, Mi viaje, Mis viajes y los avisos de viaje cancelado o rechazado funcionan sin conexión.
 
 ### Backend
 
@@ -154,8 +209,6 @@ Las reglas completas de las dos partes están en [`docs/CONVENCIONES.md`](docs/C
 
 ## Requisitos funcionales
 
-<!-- Cada dueño completa o corrige la sección de su RF: qué se puede hacer, en qué pantallas y qué escenarios sin conexión cubre. -->
-
 ### RF01 · Autenticación institucional y perfil (Manu)
 
 - **Registro y validaciones.** Pantallas **A3 y A4 Registro** en dos pasos (datos de acceso y perfil): solo acepta correos `@uade.edu.ar`, exige contraseña de al menos 8 caracteres con letra y número (hasta 72 bytes UTF-8, tope de BCrypt) con checklist en vivo, teléfono válido y, si el modo elegido es Conductor, datos completos del vehículo con patente normalizada. Las mismas reglas se validan en la app y en el servidor.
@@ -166,26 +219,101 @@ Las reglas completas de las dos partes están en [`docs/CONVENCIONES.md`](docs/C
 
 ### RF02 · Publicación de viaje y sincronización (Estefanía)
 
-El conductor publica un trayecto (sede, sentido, fecha, hora, plazas y aporte). Sin conexión el viaje se guarda y se publica solo cuando vuelve la red. RF04 reutiliza este mecanismo de sincronización para las reservas.
-
-<!-- Estefanía: pantallas, validaciones, comportamiento offline, estado. -->
+- **Inicio del conductor.**
+  - Sin viajes muestra **C1**, que invita a publicar y muestra el vehículo.
+  - Con viajes muestra **C4**: el próximo viaje con su panel de solicitudes, y debajo el resto de los viajes publicados.
+  - Si el perfil no tiene vehículo, el botón lleva a cargarlo.
+- **Publicar (C2 → C3).**
+  - **C2** pide sentido, sede y punto de encuentro, barrio de destino y referencia, fecha y hora de salida, llegada estimada (opcional), lugares (de 1 a 4, con un stepper) y aporte por asiento.
+  - **C2a** marca los errores por campo y lleva al primero: salida en el pasado, llegada anterior a la salida o más de 4 h después (puede cruzar la medianoche), lugares fuera de rango y aporte negativo.
+  - **C3** muestra cómo lo van a ver los pasajeros antes de confirmar. "Editar datos" vuelve al formulario con lo cargado.
+  - Si se cierra con datos cargados, pide confirmación.
+  - El servidor valida las mismas reglas (`PUT /trips/{id}`).
+- **Sin conexión.**
+  - El viaje se guarda en Room con un UUID generado en el teléfono y queda como "Pendiente de sincronizar" en el inicio y en Mis viajes, sin bloquear la interfaz.
+  - `SyncWorker` lo publica cuando vuelve la red. Si el servidor lo rechaza, la pantalla muestra el motivo.
+- **Finalizar y cancelar** (requieren conexión).
+  - **Finalizar (C7):** desde el panel, con confirmación, cuando el viaje está completo o ya salió.
+  - **Cancelar:** desde el menú ⋮ de la tarjeta, mientras el viaje no salió. El servidor cancela las reservas y el pasajero ve "El conductor canceló el viaje" en su inicio.
+- **Publicar otro viaje.** Si ya hay viajes publicados, el botón aparece en el inicio y en Mis viajes.
 
 ### RF03 · Explorar y filtrar viajes (Nicolás)
 
-Feed de viajes filtrable por sede, sentido, fecha y turno. Recuerda los últimos filtros, se actualiza deslizando hacia abajo y muestra cuándo se actualizó por última vez. Sin conexión se ve el último catálogo guardado.
-
-<!-- Nicolás: pantallas, regla de retención del catálogo, estado. -->
+- **Inicio del pasajero (B1).**
+  - Saludo según la hora y título según el sentido ("¿Volvés a casa?" / "¿Vas a la sede?").
+  - El segmentado Vuelta / Ida siempre tiene una opción elegida.
+  - Filtros con los chips de Sede, Turno y Fecha. El botón de filtros abre **B2**, una hoja inferior con "Ver N viajes".
+- **Lista.**
+  - Se actualiza sola al cambiar un filtro, y los últimos filtros quedan guardados en DataStore.
+  - Cada tarjeta muestra el horario, el recorrido, el precio, el conductor verificado y los lugares libres.
+  - No aparecen los viajes propios ni el que el pasajero ya reservó, y los viajes que ya salieron desaparecen solos.
+  - Se actualiza deslizando hacia abajo y muestra "Actualizado HH:mm".
+- **Estados.**
+  - **B1a**, cargando: con esqueletos.
+  - **B1b**, sin resultados: con un mensaje y "Restablecer filtros".
+  - **B1c**, sin conexión: con el último catálogo guardado y el banner.
+  - **B1d**, primer inicio sin datos ni red: con "Volver a intentar".
 
 ### RF04 · Reserva y confirmación de vacante (Gustavo)
 
-- **Detalle del viaje.** El pasajero ve el viaje y pide un asiento; la app explica por qué no puede cuando corresponde (sin vacantes, viaje propio, ya salió, ya tiene una reserva).
-- **Mi viaje.** Muestra el estado de la solicitud (pendiente, aceptada, rechazada, cancelada) y permite cancelarla, previa confirmación, hasta la salida.
-- **Panel del conductor.** Lista las solicitudes de un viaje, primero las pendientes, para aceptarlas o rechazarlas hasta la salida.
-- **Inicio.** El del pasajero muestra su próximo viaje; el del conductor, sus viajes publicados.
-- **Datos de contacto.** La patente y los teléfonos solo se muestran entre el conductor y los pasajeros con reserva aceptada (RNF07): el backend no los manda a nadie más.
-- **Vacantes.** Aceptar una solicitud descuenta la vacante en la misma transacción, con bloqueo, así dos aceptaciones simultáneas no dejan el viaje con plazas negativas. Sin vacantes, el servidor responde `409 NO_SEATS_AVAILABLE`.
-- **Sin conexión.** Pedir, aceptar, rechazar y cancelar funcionan offline y se mandan al volver la red. Si el servidor rechaza el cambio (por ejemplo, se llenó el viaje mientras tanto), la pantalla dice por qué y vuelve al estado real. El viaje confirmado se puede consultar sin conexión.
-- **Notificaciones push (FCM).** El backend envía mensajes data-only post-commit ante nueva solicitud, aceptación y rechazo (`Firebase Admin SDK`, con fallback en modo log si no hay credenciales). La app sincroniza el token FCM con reintento vía WorkManager, pide el permiso `POST_NOTIFICATIONS` una sola vez en contexto (al solicitar un asiento o publicar un viaje, RNF08), refresca Room al recibir una push y al tocarla abre C4 Panel del conductor o B6 Mi viaje.
+- **Detalle del viaje (B3).**
+  - Muestra la tarjeta del recorrido, el conductor verificado, el vehículo con la patente oculta, los lugares, el aporte y una barra con el precio y "Solicitar asiento".
+  - Si no se puede pedir, explica por qué: sin vacantes, viaje propio, ya salió o ya tiene una reserva.
+  - Solicitar pide confirmación (**B3a**) y vuelve al inicio con la tarjeta de la solicitud.
+  - Sin conexión, la solicitud queda "Pendiente de envío" (**B3b**). Si el viaje se llenó, aparece **B3c**.
+- **Inicio del pasajero.** Arriba del feed aparece la tarjeta del viaje activo, con un stepper (Solicitado → Confirmado → En viaje → Finalizado):
+  - **B4**, pendiente: con Cancelar y Ver viaje.
+  - **B5**, confirmado: con la patente y botones para llamar y abrir WhatsApp.
+  - **B7**, rechazado o viaje cancelado por el conductor: con "Buscar otros viajes". Ese descarte se recuerda.
+- **Mi viaje (B6).**
+  - Muestra el estado, el recorrido, el vehículo, el contacto (solo con la reserva aceptada) y el aporte.
+  - Se puede leer sin conexión (**B6a**).
+  - Cancelar pide confirmación (**B8**).
+- **Mis viajes (B10 / C9).** Tiene las pestañas Próximos e Historial, con el estado de cada viaje. Para el conductor, cada fila avisa si hay solicitudes pendientes.
+- **Panel del conductor (C4).**
+  - Muestra las solicitudes pendientes con Aceptar y Rechazar. Rechazar pide confirmación (**C5a**).
+  - El perfil del solicitante se abre en una hoja inferior (**C5**).
+  - Lista los pasajeros confirmados con su contacto.
+  - Avisa cuando el viaje está completo (**C6**) y muestra el banner sin conexión (**C4a**).
+- **Datos de contacto.** La patente y los teléfonos solo se muestran entre el conductor y los pasajeros con reserva aceptada (RNF07). El backend no los manda a nadie más, y la app los vuelve a filtrar en el dominio.
+- **Vacantes.** Aceptar una solicitud descuenta la vacante en la misma transacción y con bloqueo, así dos aceptaciones simultáneas no dejan el viaje con plazas negativas. Sin vacantes, el servidor responde `409 NO_SEATS_AVAILABLE`.
+- **Sin conexión.** Pedir, aceptar, rechazar y cancelar funcionan offline y se mandan al volver la red. Si el servidor rechaza el cambio (por ejemplo, porque el viaje se llenó mientras tanto), la pantalla dice por qué y vuelve al estado real.
+- **Notificaciones push (FCM).**
+  - El backend envía mensajes data-only, post-commit, ante una nueva solicitud, una aceptación y un rechazo, con el Firebase Admin SDK. Sin credenciales, registra los envíos en modo log.
+  - La app sincroniza el token con reintento vía WorkManager.
+  - Pide el permiso `POST_NOTIFICATIONS` una sola vez y en contexto: al solicitar un asiento o al publicar un viaje (RNF08). Si se rechaza, lo avisa y la app sigue funcionando.
+  - Al recibir una push refresca Room. Al tocarla, abre el panel del conductor o Mi viaje.
+
+### Requisitos alcanzados
+
+Criterios de aceptación de la preentrega:
+
+| Requisito | Criterio de aceptación | Estado |
+| --- | --- | --- |
+| RF01 | Valida en el cliente el dominio `@uade.edu.ar` y la política de contraseña antes de enviar | ✅ |
+| RF01 | La cuenta queda pendiente y no puede iniciar sesión hasta validar el enlace del correo | ✅ |
+| RF01 | Con la sesión iniciada, la app abre sin volver a pedir credenciales (token cifrado y perfil en Room) | ✅ |
+| RF01 | Recuperar la contraseña sin revelar si el correo está registrado | ✅ |
+| RF02 | El viaje se guarda en Room y se envía al servidor. Sin conexión queda pendiente de sincronizar, visible y sin bloquear la interfaz | ✅ |
+| RF03 | La lista se actualiza sola al cambiar un filtro. Si no hay resultados, muestra un estado vacío con mensaje y sugerencia | ✅ |
+| RF04 | Al aceptar se descuenta la vacante en el modelo y en la interfaz | ✅ Con conexión es inmediato. Sin conexión, el descuento se ve al sincronizar (ver Limitaciones) |
+| RF04 | El viaje confirmado y el contacto se pueden consultar sin conexión | ✅ |
+| RF04 | El conductor recibe una push con la solicitud y al tocarla se abre su panel | ✅ Requiere las credenciales de Firebase (ver Limitaciones) |
+| RF04 | El pasajero recibe una push con el resultado y al tocarla se abre su viaje | ✅ Requiere las credenciales de Firebase |
+| RF04 | Las push solo llegan si el usuario dio el permiso | ✅ |
+
+Requisitos no funcionales:
+
+| Requisito | Cómo se cumple |
+| --- | --- |
+| RNF01 · Usabilidad | Material 3 con la guía del Figma. Las acciones principales van abajo, al alcance del pulgar. Objetivos táctiles de 48 dp, `contentDescription` en lo accionable y contraste de 4,5:1 o más, verificado por `ThemeContrastTest`. |
+| RNF02 · Persistencia | Room guarda el perfil, el catálogo, las reservas y los viajes, y los datos sobreviven a reinicios y cierres forzados. |
+| RNF03 · Offline First | Toda la lectura sale de Room. Los banners de sin conexión no son intrusivos, las escrituras pendientes se envían con `SyncWorker` y los errores vuelven como `AppResult`, sin excepciones no controladas. |
+| RNF04 · Rendimiento | Las listas usan `LazyColumn` y el I/O corre en coroutines sobre un dispatcher inyectado. |
+| RNF05 · Seguridad y validación | Dominio `@uade.edu.ar`, validación de campos en la app y en el servidor, null safety y JWT cifrado. |
+| RNF06 · Mantenibilidad | MVVM + Clean Architecture por capas, con tests unitarios de dominio, ViewModels y backend. |
+| RNF07 · Privacidad | La patente y el teléfono solo con la reserva aceptada. En los listados, nombre e inicial del apellido. |
+| RNF08 · Permisos en contexto | `POST_NOTIFICATIONS` se pide la primera vez que se solicita un asiento o se publica un viaje, con una explicación previa. Si se rechaza, la app sigue funcionando y el estado se ve en la tarjeta del inicio. |
 
 ---
 
@@ -197,16 +325,31 @@ Feed de viajes filtrable por sede, sentido, fecha y turno. Recuerda los últimos
 - **Ids generados en el teléfono y `PUT` idempotente.** Un viaje o una reserva creados sin conexión tienen id desde el primer momento, y reintentar el envío nunca crea un duplicado.
 - **El dominio de la app repite las reglas del servidor** (`SeatRequestRule`) para avisar antes de mandar algo que va a ser rechazado. La decisión final siempre es del servidor.
 - **Backend falso en debug.** Las pantallas se pudieron hacer en paralelo con los endpoints, sin esperar a que el backend de cada RF estuviera mergeado.
+- **Navegación y pantallas según el Figma.** La primera versión de las pantallas no seguía el diseño. Se rehicieron todas con la estructura del mockup y la guía de alta fidelidad:
+  - el login con encabezado;
+  - el registro en dos pasos;
+  - el feed como inicio del pasajero;
+  - Mis viajes como pestaña;
+  - el selector de modo arriba.
+
+  Se quitaron la bienvenida y "Solicitud enviada", porque no estaban en el diseño.
+- **Una sola regla para el estado del viaje del pasajero** (`PassengerTripStage`). El inicio, Mi viaje y Mis viajes la usan, así la misma reserva no se muestra distinta según la pantalla. Si la reserva fue rechazada, se muestra el rechazo. Si no, se muestra la cancelación del viaje por parte del conductor, porque el servidor cancela las reservas en cascada.
+- **Un viaje es "próximo" hasta 6 h después de la salida.** Así se puede finalizar después de viajar, y un viaje nocturno no desaparece a la medianoche.
+- **Textos en género neutro** ("Conductor", "quien maneja"), porque el modelo no tiene género.
+- **Finalizar, cancelar un viaje y editar el perfil requieren conexión.** El contrato los define como operaciones en línea. Sin red se avisa y no se pierde nada.
 
 ---
 
 ## Limitaciones conocidas
 
-<!-- Completar al cerrar D6 con lo que efectivamente quedó afuera. -->
-
-- **Calificación mutua y bandeja de notificaciones** (alcances 7 y 8): no se implementan. La calificación que se muestra viene de los datos de prueba.
-- **Credenciales de Firebase para push reales:** el envío y la recepción con FCM están implementados de punta a punta, pero las credenciales (`FIREBASE_CREDENTIALS_PATH` en el backend y `mobile/app/google-services.json` en la app) no se suben al repositorio por seguridad. Sin ellas, el backend registra los envíos en modo log, la app compila y funciona con normalidad y el estado actualizado se ve al abrir o refrescar la pantalla.
-- **Ubicación** para sugerir el punto de partida: no se implementa; el punto se elige a mano.
+- **Calificación mutua y bandeja de notificaciones** (alcances 7 y 8 de la preentrega): no se implementan. La calificación que se muestra viene de los datos de prueba. Por eso, si se rechaza el permiso, el aviso llega a la tarjeta del inicio y no a una bandeja (RNF08).
+- **Credenciales de Firebase para push reales.** El envío y la recepción con FCM están implementados de punta a punta, pero las credenciales (`FIREBASE_CREDENTIALS_PATH` en el backend y `mobile/app/google-services.json` en la app) no se suben al repositorio por seguridad. Sin ellas, el backend registra los envíos en modo log, la app compila y funciona con normalidad y el estado actualizado se ve al abrir o refrescar la pantalla.
+- **Filtro por zona y ubicación:** no se implementan. El feed filtra por sede, sentido, turno y fecha. El barrio de destino se escribe a mano y no se usa la ubicación del teléfono.
+- **Editar un viaje publicado:** no existe en el contrato. El conductor puede cancelarlo y publicar otro.
+- **Aceptar sin conexión:** la reserva queda aceptada al instante en el teléfono, pero el contador de lugares se actualiza recién al sincronizar, porque lo calcula el servidor con bloqueo.
+- **Datos del conductor:** la carrera y la cantidad de viajes no están en el contrato, así que el detalle no los muestra.
+- **Lista de carreras:** el selector del registro y del perfil usa una lista fija en `strings.xml`.
+- **Perfil sin conexión:** se puede leer, pero guardar cambios requiere conexión.
 - **Paquete `com.example.uniride`:** alcanza para el TP, pero Google Play no lo acepta.
 
 ---
