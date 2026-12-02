@@ -54,6 +54,25 @@ Es un monorepo con la app y el backend:
 
 ---
 
+## Probar sin compilar
+
+El [release v1.0](https://github.com/Estefani-a/desaApp1-TPI/releases/tag/v1.0) trae dos APK de debug (Android 11 o superior). Son dos porque la dirección del backend queda fija al compilar la app:
+
+| APK | Qué hace | Qué necesita |
+| --- | --- | --- |
+| `uniride-v1.0-demo-sin-backend.apk` | Usa el backend falso en memoria: se recorre toda la app al instante. Los datos viven solo en ese dispositivo y se pierden al cerrarla. | Nada. Cuentas del [backend falso](#2-app). |
+| `uniride-v1.0-backend-real.apk` | Usa la API real (Spring Boot + PostgreSQL), igual que en el video. | El [backend con Docker](#1-backend) en la misma PC y un **emulador**, que llega a ella por `10.0.2.2`. Cuentas del perfil `demo`. |
+
+Para instalarla, arrastrar el archivo sobre el emulador o, con el dispositivo conectado:
+
+```bash
+adb install uniride-v1.0-demo-sin-backend.apk
+```
+
+Para un teléfono real con el backend de Docker hay que compilar la app con otra dirección: ver [Teléfono real por USB](#2-app).
+
+---
+
 ## Cómo levantarlo
 
 ### Requisitos
