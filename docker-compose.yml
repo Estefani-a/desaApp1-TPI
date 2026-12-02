@@ -43,8 +43,12 @@ services:
       FIREBASE_CREDENTIALS_PATH: ${FIREBASE_CREDENTIALS_PATH:-}
       # "demo" carga los usuarios de prueba (data-demo.sql). Vacío en un despliegue real.
       SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE-demo}
-    # La API sí queda en toda la red, para probar desde un teléfono en el mismo Wi-Fi
-    # (el emulador llega por 10.0.2.2). Todo salvo las rutas públicas pide token.
+    # La cuenta de servicio de Firebase va en ./secrets (fuera de git). Con
+    # FIREBASE_CREDENTIALS_PATH=/run/secrets/uniride/firebase-admin.json se envían push reales.
+    volumes:
+      - ./secrets:/run/secrets/uniride:ro
+    # La API queda en toda la red (el emulador llega por 10.0.2.2; un teléfono por USB, con
+    # adb reverse, ver README). Todo salvo las rutas públicas pide token.
     ports:
       - "8080:8080"
     depends_on:
