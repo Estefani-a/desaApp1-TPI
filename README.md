@@ -56,6 +56,13 @@ Es un monorepo con la app y el backend:
 
 ## Cómo levantarlo
 
+### Requisitos
+
+- **Docker Desktop** (o Docker Engine con Compose v2) para el backend, la base y el correo.
+- **Android Studio** reciente, con el SDK de Android 37. Gradle usa el JDK que trae Android Studio.
+- Un **emulador o teléfono con Android 11 (API 30) o superior**. Para recibir notificaciones push, el dispositivo necesita Google Play: en el emulador, una imagen *Google Play*; en GrapheneOS, *Sandboxed Google Play* en el mismo perfil que la app.
+- **JDK 21** solo si se corre el backend fuera de Docker, desde IntelliJ (ver [`backend/README.md`](backend/README.md)).
+
 ### 1. Backend
 
 Solo hace falta Docker. Desde la raíz del repo:
@@ -80,21 +87,68 @@ Con el perfil `demo`, que `docker compose` activa por defecto, se cargan tres us
 | `pasajero.demo@uade.edu.ar` | Pasajero | — |
 | `conductor2.demo@uade.edu.ar` | Conductor | Cronos blanco, `AE456FG` |
 
-`docker compose down` apaga todo y `docker compose down -v` además borra la base. Para programar el backend desde IntelliJ y correr sus tests, ver [`backend/README.md`](backend/README.md).
+`docker compose down` apaga todo y `docker compose down -v` además borra la base y vuelve a los datos de prueba. Para programar el backend desde IntelliJ y correr sus tests, ver [`backend/README.md`](backend/README.md).
 
 ### 2. App
 
-1. Abrir la carpeta `mobile/` (no la raíz) en Android Studio. Gradle usa el JDK que trae Android Studio.
-2. Correr la configuración `app` en un emulador o un teléfono con Android 11 (API 30) o superior.
+1. Abrir la carpeta `mobile/` (no la raíz) en Android Studio.
+2. Correr la configuración `app` en el emulador o en el teléfono.
 
-Por defecto, la versión debug usa un **backend falso en memoria**, así se puede recorrer la app sin levantar nada. Para usar el backend real, agregar en `mobile/local.properties`:
+**Backend falso o real.** Por defecto, la versión debug usa un **backend falso en memoria**, así se puede recorrer la app sin levantar nada. Sus cuentas son distintas de las del backend real; todas usan la contraseña `Secreta123`:
+
+| Correo (backend falso) | Modo |
+| --- | --- |
+| `lfernandez@uade.edu.ar` | Conductora y pasajera |
+| `mgomez@uade.edu.ar` | Pasajero |
+| `sperez@uade.edu.ar` | Conductora |
+
+Para usar el backend real de Docker, crear `mobile/local.properties` con:
 
 ```properties
 useFakeBackend=false
 # Emulador: 10.0.2.2 es la máquina donde corre Docker (es el valor por defecto).
-# Teléfono en el mismo Wi-Fi: la IP de esa máquina, por ejemplo http://192.168.0.10:8080/api/v1/
 apiBaseUrl=http://10.0.2.2:8080/api/v1/
 ```
+
+y volver a correr la app. Las cuentas son las del perfil `demo` de la tabla anterior.
+
+**Teléfono real por USB.** La versión debug solo permite HTTP sin cifrar hacia `10.0.2.2`, `localhost` y `127.0.0.1` (`network_security_config`), así que la IP de la máquina en el Wi-Fi no sirve. En su lugar, con la depuración USB activada:
+
+```bash
+adb reverse tcp:8080 tcp:8080   # la API
+adb reverse tcp:8025 tcp:8025   # Mailpit, para abrir los enlaces de los correos desde el teléfono
+```
+
+con `apiBaseUrl=http://127.0.0.1:8080/api/v1/` en `local.properties` y `APP_LINK_BASE_URL=http://127.0.0.1:8080` en el `.env`. `adb reverse` se pierde al desconectar el cable o reiniciar adb: hay que volver a correrlo. El tráfico pasa por el cable, así que el modo avión del teléfono no corta la conexión con el backend: para probar sin conexión, usar el emulador.
+
+### 3. Notificaciones push (opcional)
+
+Sin credenciales todo funciona igual: el backend registra en el log las push que habría enviado y el estado nuevo se ve al abrir o actualizar la pantalla. Para recibirlas de verdad hacen falta dos archivos del proyecto de Firebase (consola de Firebase → *Configuración del proyecto*), que **no se suben al repositorio**:
+
+1. **App:** *General → Agregar app → Android*, con el paquete `com.example.uniride`. Guardar el `google-services.json` en `mobile/app/` y volver a compilar. Gradle aplica el plugin de Google Services solo si el archivo existe.
+2. **Backend:** *Cuentas de servicio → Generar nueva clave privada*. Guardar el JSON como `secrets/firebase-admin.json` en la raíz del repo (la carpeta está en `.gitignore`) y poner en el `.env`:
+
+   ```properties
+   FIREBASE_CREDENTIALS_PATH=/run/secrets/uniride/firebase-admin.json
+   ```
+
+   Después, `docker compose up -d`. En el log del backend tiene que aparecer *Firebase Admin SDK inicializado*.
+
+El dispositivo necesita Google Play (ver Requisitos) y aceptar el permiso de notificaciones, que la app pide al solicitar un asiento o al publicar un viaje.
+
+### 4. Probarlo
+
+Con el backend real y dos dispositivos (por ejemplo, el emulador y un teléfono), el recorrido completo es:
+
+1. **Publicar:** entrar como `conductora.demo@uade.edu.ar`, pasar a modo *Conductor* con el selector de arriba y tocar *Publicar otro viaje*. Completar sentido, sede, barrio, fecha, hora, lugares y aporte; revisar y publicar.
+2. **Buscar y pedir lugar:** en el otro dispositivo, entrar como `pasajero.demo@uade.edu.ar`, elegir el sentido y filtrar por sede o turno. Si el viaje nuevo no aparece, deslizar hacia abajo para actualizar. Abrir el detalle (la patente está oculta) y tocar *Solicitar asiento*.
+3. **Aceptar:** la conductora recibe la push, o ve la solicitud al abrir el viaje desde su inicio. En el panel, *Aceptar*.
+4. **Viaje confirmado:** el pasajero actualiza su inicio y ve la tarjeta *Confirmado*, con la patente y los botones para llamar y escribir por WhatsApp.
+5. **Finalizar:** la conductora toca *Finalizar viaje*. Los dos lo ven en *Mis viajes → Historial*.
+
+**Sin conexión (en el emulador).** Activar el modo avión: el inicio sigue mostrando el último catálogo con el aviso de sin conexión, y un viaje publicado o una solicitud enviada quedan como *pendiente*. Al desactivarlo, WorkManager los envía solo.
+
+**Cuenta nueva.** Registrarse con cualquier correo `@uade.edu.ar` (inventado). El correo de activación llega a Mailpit: abrirlo **desde el navegador del emulador** en `http://10.0.2.2:8025` y tocar el enlace, que abre la app y activa la cuenta. El enlace solo redirige a `uniride://activate`, así que abierto en la PC no hace nada: la activación la hace la app al recibirlo.
 
 ### Tests
 
@@ -343,7 +397,8 @@ Requisitos no funcionales:
 ## Limitaciones conocidas
 
 - **Calificación mutua y bandeja de notificaciones** (alcances 7 y 8 de la preentrega): no se implementan. La calificación que se muestra viene de los datos de prueba. Por eso, si se rechaza el permiso, el aviso llega a la tarjeta del inicio y no a una bandeja (RNF08).
-- **Credenciales de Firebase para push reales.** El envío y la recepción con FCM están implementados de punta a punta, pero las credenciales (`FIREBASE_CREDENTIALS_PATH` en el backend y `mobile/app/google-services.json` en la app) no se suben al repositorio por seguridad. Sin ellas, el backend registra los envíos en modo log, la app compila y funciona con normalidad y el estado actualizado se ve al abrir o refrescar la pantalla.
+- **Credenciales de Firebase para push reales.** El envío y la recepción con FCM están implementados de punta a punta, pero las credenciales (`FIREBASE_CREDENTIALS_PATH` en el backend y `mobile/app/google-services.json` en la app) no se suben al repositorio por seguridad. Sin ellas, el backend registra los envíos en modo log, la app compila y funciona con normalidad y el estado actualizado se ve al abrir o refrescar la pantalla. Cómo activarlas: [Notificaciones push](#3-notificaciones-push-opcional). Además, un dispositivo sin Google Play (por ejemplo, GrapheneOS sin *Sandboxed Google Play*) no recibe push.
+- **Viajes que nadie finaliza.** No hay cierre automático: un viaje queda abierto hasta que el conductor toca *Finalizar viaje*. Seis horas después de la salida deja de mostrarse como próximo y pasa al historial, pero para el pasajero sigue diciendo *En viaje*.
 - **Filtro por zona y ubicación:** no se implementan. El feed filtra por sede, sentido, turno y fecha. El barrio de destino se escribe a mano y no se usa la ubicación del teléfono.
 - **Editar un viaje publicado:** no existe en el contrato. El conductor puede cancelarlo y publicar otro.
 - **Aceptar sin conexión:** la reserva queda aceptada al instante en el teléfono, pero el contador de lugares se actualiza recién al sincronizar, porque lo calcula el servidor con bloqueo.
