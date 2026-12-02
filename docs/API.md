@@ -1,6 +1,6 @@
 # UniRide · Contrato de la API REST
 
-> **Borrador.** Lo armamos a partir de la preentrega y de `CONVENCIONES.md` para que la tarea A0 no arranque de cero. Lo revisa y aprueba Alvaro con el resto del equipo; las dudas están marcadas con **[A DEFINIR]** y resumidas al final. Una vez aprobado, este archivo es el que manda: si el código del backend o de la app no coincide con él, el error está en el código.
+> **Contrato aprobado (A0).** Este archivo es la fuente de verdad de la API REST de UniRide: si el código del backend o de la app no coincide con él, el error está en el código. Cualquier cambio posterior requiere aprobación del responsable de red (Alvaro) y debe actualizar este archivo en el mismo PR.
 
 ---
 
@@ -62,13 +62,16 @@ Toda respuesta de error tiene este cuerpo:
 | 403 | `FORBIDDEN` | El recurso no es del usuario (por ejemplo, aceptar una reserva de un viaje ajeno) |
 | 403 | `CANNOT_RESERVE_OWN_TRIP` | El conductor intenta reservar en su propio viaje |
 | 404 | `NOT_FOUND` | El recurso no existe |
+| 405 | `METHOD_NOT_ALLOWED` | La ruta existe pero no admite ese método HTTP |
 | 409 | `EMAIL_ALREADY_REGISTERED` | Registro con un correo que ya existe |
 | 409 | `ID_CONFLICT` | El UUID ya existe y pertenece a otro usuario |
 | 409 | `NO_SEATS_AVAILABLE` | No quedan plazas al reservar o al aceptar |
-| 409 | `TRIP_NOT_OPEN` | El viaje está `COMPLETO`, `FINALIZADO` o `CANCELADO`, o ya salió |
+| 409 | `TRIP_NOT_OPEN` | El viaje está `FINALIZADO` o `CANCELADO`, o ya salió |
 | 409 | `ALREADY_RESERVED` | El pasajero ya tiene una reserva `PENDIENTE` o `ACEPTADA` en ese viaje |
+| 409 | `TRIP_ALREADY_DEPARTED` | El viaje ya empezó (fecha y hora de salida en el pasado): sus reservas no se pueden aceptar, rechazar ni cancelar |
 | 409 | `INVALID_STATUS_TRANSITION` | Por ejemplo, aceptar una reserva `CANCELADA` |
 | 409 | `ALREADY_RATED` | Ya calificó a esa persona en ese viaje |
+| 415 | `UNSUPPORTED_MEDIA_TYPE` | El cuerpo no es `application/json` |
 | 500 | `INTERNAL_ERROR` | Error inesperado (nunca se devuelve el stack trace) |
 
 En la app, `safeApiCall` traduce el HTTP a `DataError` (CONVENCIONES §6.3) y, cuando la pantalla necesita distinguir el motivo, lee el `code`.
@@ -83,7 +86,7 @@ En la app, `safeApiCall` traduce el HTTP a `DataError` (CONVENCIONES §6.3) y, c
 | --- | --- |
 | `PreferredMode` | `PASAJERO`, `CONDUCTOR`, `AMBOS` |
 | `Direction` | `IDA` (hacia la sede), `VUELTA` (desde la sede) |
-| `Shift` | `MANANA`, `TARDE`, `NOCHE` **[A DEFINIR: franjas horarias exactas]** |
+| `Shift` | `MANANA` (`[06:00, 13:00)`), `TARDE` (`[13:00, 18:00)`), `NOCHE` (`[18:00, 06:00)`) — no viaja en `TripDto`, se calcula a partir de `departureTime` |
 | `TripStatus` | `ABIERTO`, `COMPLETO`, `FINALIZADO`, `CANCELADO` |
 | `ReservationStatus` | `PENDIENTE`, `ACEPTADA`, `RECHAZADA`, `CANCELADA` |
 | `NotificationType` | `NUEVA_SOLICITUD`, `SOLICITUD_ACEPTADA`, `SOLICITUD_RECHAZADA`, `CALIFICAR_VIAJE` |
@@ -201,7 +204,7 @@ Los campos son los de `TripEntity` (preentrega 11.1), así el mapper Dto → Ent
 - **201** `{ "message": "Te enviamos un correo para activar la cuenta." }`. La cuenta queda `PENDIENTE` y se envía el correo con el enlace de activación (§8).
 - **400** `INVALID_EMAIL_DOMAIN`, `WEAK_PASSWORD`, `VALIDATION_ERROR` · **409** `EMAIL_ALREADY_REGISTERED`.
 
-Política de contraseña: mínimo 8 caracteres, con al menos una letra y un número **[A DEFINIR]**. La app valida lo mismo antes de enviar (RF01), pero el servidor no confía en eso.
+Política de contraseña: mínimo 8 caracteres, con al menos una letra y un número. La app valida lo mismo antes de enviar (RF01), pero el servidor no confía en eso.
 
 ### 4.2 Activación
 
@@ -211,7 +214,7 @@ Política de contraseña: mínimo 8 caracteres, con al menos una letra y un núm
 { "token": "<token del enlace>" }
 ```
 
-- **200** `AuthResponse` (§4.4): activar deja la sesión iniciada, para no pedir la contraseña otra vez **[A DEFINIR]**.
+- **200** `AuthResponse` (§4.4): activar deja la sesión iniciada automáticamente, para no pedir la contraseña otra vez.
 - **400** `INVALID_OR_EXPIRED_TOKEN`. El token vence a las 24 h y es de un solo uso.
 
 `POST /auth/resend-activation` · público · `{ "email": "..." }` → **202** siempre, exista o no la cuenta.
@@ -237,7 +240,9 @@ Política de contraseña: mínimo 8 caracteres, con al menos una letra y un núm
 }
 ```
 
-El JWT se firma con HS256, lleva el id del usuario en `sub` y dura 30 días **[A DEFINIR]**. No hay refresh token: cuando vence, la API responde 401 y la app vuelve al login (preentrega 11.3).
+El JWT se firma con HS256, lleva el id del usuario en `sub` y dura 30 días sin refresh token: cuando vence (o ante cualquier 401), la app borra el token y vuelve al login (preentrega 11.3).
+
+> **Simplificación de alcance del TP:** se utiliza un único JWT de 30 días para acotar la implementación y evitar renovaciones durante la demo. En un entorno productivo, lo óptimo es emitir un **access token JWT de corta duración (15–30 minutos)** combinado con un **refresh token de mayor duración (7–30 días)** almacenado y revocable en base de datos con rotación en cada uso, lo que permite revocar sesiones comprometidas o cerradas sin esperar al vencimiento del JWT.
 
 ### 4.5 Recuperación de contraseña
 
@@ -273,9 +278,11 @@ El JWT se firma con HS256, lleva el id del usuario en `sub` y dura 30 días **[A
 
 Todos los parámetros son opcionales y se combinan con Y.
 
-- **200** `TripDto[]` ordenado por `departureDate` y `departureTime`.
-- Devuelve los viajes `ABIERTO` y `COMPLETO` que todavía no salieron. Con `updatedSince`, solo los que cambiaron desde ese momento, **incluidos** los que pasaron a `FINALIZADO` o `CANCELADO`, para que la app los saque de Room.
-- Sin paginación: se devuelven como máximo 100 viajes **[A DEFINIR]**.
+- **200** `TripDto[]`.
+- **Sin `updatedSince`** (refresco completo): los viajes `ABIERTO` y `COMPLETO` que todavía no salieron, ordenados por `departureDate`, `departureTime` y `tripId`. Sin paginación: como máximo 100 viajes.
+- **Con `updatedSince`** (refresco parcial): todos los viajes que cambiaron desde ese momento, **incluidos** los que pasaron a `FINALIZADO` o `CANCELADO`, para que la app los saque de Room. Ordenados por `updatedAt` y `tripId`, y **sin tope**: la app avanza su cursor después de cada respuesta, así que un viaje que quedara afuera no se volvería a pedir. Un viaje también cambia cuando cambia una de sus reservas (§6), porque `myReservation` es parte del `TripDto`.
+- El parámetro `shift` se evalúa sobre `departureTime` con los intervalos semiabiertos de §3.1 (`shift` no forma parte de `TripDto`; la app aplica la misma regla al filtrar en Room sin conexión).
+- Con `date` y `shift` juntos, `shift` es la franja que **empieza** ese día: `date=2026-11-20&shift=NOCHE` trae el 20 desde las 18:00 y el 21 antes de las 06:00. La madrugada del 20 es la noche del 19. Con `shift` sin `date`, la franja en cualquier día.
 
 ### 5.2 Sedes y puntos de encuentro
 
@@ -286,12 +293,32 @@ Todos los parámetros son opcionales y se combinan con Y.
   {
     "code": "MONSERRAT",
     "name": "Sede Monserrat",
-    "meetingPoints": ["Salida Lima 717", "Salida Chile 1142"]
+    "meetingPoints": [
+      "Salida Lima 717",
+      "Salida Lima 757",
+      "Salida Chile 1142",
+      "Salida Independencia 1072"
+    ]
+  },
+  {
+    "code": "BELGRANO",
+    "name": "Sede Belgrano",
+    "meetingPoints": [
+      "Salida 11 de Septiembre 1990",
+      "Salida Echeverría"
+    ]
+  },
+  {
+    "code": "RECOLETA",
+    "name": "Sede Recoleta",
+    "meetingPoints": [
+      "Salida Libertad 1340"
+    ]
   }
 ]
 ```
 
-Son las "salidas predefinidas de cada sede como puntos de encuentro" de la preentrega (2.3). Se cargan desde `backend/src/main/resources/data.sql`; la app las guarda en caché. **[A DEFINIR: lista real de sedes y salidas]**
+Son las "salidas predefinidas de cada sede como puntos de encuentro" de la preentrega (2.3). Se cargan desde `backend/src/main/resources/data.sql` y la app las guarda en caché.
 
 ### 5.3 Detalle
 
@@ -336,7 +363,7 @@ El servidor completa `driverName`, `driverRating` y los datos del vehículo desd
 
 Respuesta: **200** `TripDto` · **403** `FORBIDDEN` · **409** `INVALID_STATUS_TRANSITION`.
 
-**[A DEFINIR]** Si al cancelar un viaje se avisa a los pasajeros con una push, hace falta un tipo nuevo (`VIAJE_CANCELADO`) que no está en la preentrega.
+En esta entrega cancelar un viaje **no** envía notificación push (se mantienen únicamente los 3 tipos de RF04 definidos en §9); el pasajero con reserva `ACEPTADA` ve el cambio de estado al abrir la app. Esta simplificación queda documentada en "Limitaciones conocidas" del README.
 
 ---
 
@@ -347,14 +374,14 @@ Respuesta: **200** `TripDto` · **403** `FORBIDDEN` · **409** `INVALID_STATUS_T
 `PUT /trips/{tripId}/reservations/{reservationId}` · pasajero · sin cuerpo · lo envía `SyncWorker`
 
 - **201** `ReservationDto` en `PENDIENTE` · **200** en un reintento.
-- **403** `CANNOT_RESERVE_OWN_TRIP` · **409** `NO_SEATS_AVAILABLE`, `TRIP_NOT_OPEN`, `ALREADY_RESERVED`, `ID_CONFLICT`.
+- **403** `CANNOT_RESERVE_OWN_TRIP` · **404** `NOT_FOUND` · **409** `ALREADY_RESERVED` (el pasajero ya tiene una reserva `PENDIENTE` o `ACEPTADA` en el viaje), `TRIP_NOT_OPEN`, `NO_SEATS_AVAILABLE` (el viaje está `COMPLETO`), `ID_CONFLICT`.
 - Envía `NUEVA_SOLICITUD` al conductor.
 
 Solicitar no descuenta la vacante: se descuenta al aceptar.
 
 ### 6.2 Solicitudes de un viaje (panel del conductor)
 
-`GET /trips/{tripId}/reservations` · conductor → **200** `ReservationDto[]` · **403** `FORBIDDEN`.
+`GET /trips/{tripId}/reservations` · conductor → **200** `ReservationDto[]` · **403** `FORBIDDEN` · **404** `NOT_FOUND`.
 
 ### 6.3 Responder y cancelar
 
@@ -364,7 +391,14 @@ Solicitar no descuenta la vacante: se descuenta al aceptar.
 | `POST /trips/{tripId}/reservations/{reservationId}/reject` | Conductor | `PENDIENTE` → `RECHAZADA`. Envía `SOLICITUD_RECHAZADA` |
 | `POST /trips/{tripId}/reservations/{reservationId}/cancel` | Pasajero | `PENDIENTE` o `ACEPTADA` → `CANCELADA`. Si estaba aceptada, devuelve la vacante y el viaje vuelve a `ABIERTO` |
 
-Respuesta: **200** `ReservationDto` · **403** `FORBIDDEN` · **409** `NO_SEATS_AVAILABLE` (al aceptar), `INVALID_STATUS_TRANSITION`.
+Respuesta: **200** `ReservationDto` · **403** `FORBIDDEN` · **404** `NOT_FOUND` (el viaje no existe o la reserva no es de ese viaje) · **409** `NO_SEATS_AVAILABLE` (al aceptar), `TRIP_ALREADY_DEPARTED`, `INVALID_STATUS_TRANSITION` (estado de origen incorrecto, o viaje `FINALIZADO` o `CANCELADO`).
+
+Una vez que el viaje empezó (fecha y hora de salida en el pasado), sus reservas ya no cambian: aceptar, rechazar o cancelar responde **409** `TRIP_ALREADY_DEPARTED`, salvo que se repita una transición que ya ocurrió (idempotencia). Al cancelar, el mensaje es "No se puede cancelar un viaje que ya empezó.": el pasajero conserva el lugar y la reserva sigue `ACEPTADA` (en una versión futura, el aporte se cobra igual).
+
+Cómo lo maneja la app, sobre todo con una cancelación hecha sin conexión que se sincroniza después de la salida:
+- El `SyncWorker` no reintenta: es un rechazo definitivo. Marca la reserva como sincronizada y le devuelve el estado real (`ACEPTADA`), pidiendo otra vez el viaje para actualizar Room.
+- La pantalla muestra el mensaje "No se puede cancelar un viaje que ya empezó" y el viaje sigue en "Mi viaje".
+- Antes de enviar, la app ya oculta "Cancelar" cuando el viaje empezó; el 409 cubre el caso sin conexión.
 
 Cuando la app recibe 409 `NO_SEATS_AVAILABLE` o `TRIP_NOT_OPEN` al sincronizar una reserva hecha sin conexión, muestra el mensaje de la preentrega (12.1) y vuelve a pedir el viaje para actualizar Room.
 
@@ -403,10 +437,10 @@ Los clientes de correo (Gmail incluido) no permiten tocar enlaces con un esquema
 
 | Correo | Enlace del correo | Abre en la app |
 | --- | --- | --- |
-| Activación | `{APP_LINK_BASE_URL}/links/activate?token=...` | `uniride://activate?token=...` → llama a `POST /auth/activate` |
-| Recuperación | `{APP_LINK_BASE_URL}/links/reset-password?token=...` | `uniride://reset-password?token=...` → pantalla de nueva contraseña |
+| Activación | `{APP_LINK_BASE_URL}/api/v1/links/activate?token=...` | `uniride://activate?token=...` → llama a `POST /auth/activate` |
+| Recuperación | `{APP_LINK_BASE_URL}/api/v1/links/reset-password?token=...` | `uniride://reset-password?token=...` → pantalla de nueva contraseña |
 
-La página tiene un botón "Abrir UniRide" con el enlace `uniride://…` y un texto para el caso en que la app no esté instalada. **[A DEFINIR]** Si el backend se publica con un dominio propio y HTTPS, se pueden usar Android App Links verificados en lugar de la página intermedia.
+Se utiliza esta página HTML intermedia en el backend (`GET /api/v1/links/activate` y `GET /api/v1/links/reset-password`), con un botón "Abrir UniRide" hacia `uniride://…` y un texto para el caso en que la app no esté instalada. Los Android App Links verificados sobre HTTPS quedan fuera de esta entrega.
 
 En desarrollo, los correos se ven en Mailpit (`http://localhost:8025`), y `APP_LINK_BASE_URL` es `http://10.0.2.2:8080` para abrirlos desde el emulador.
 
@@ -432,6 +466,8 @@ El backend envía mensajes **de datos** (no de notificación), así la app decid
 | `NUEVA_SOLICITUD` | Conductor | C4 Panel del conductor | Refresca las solicitudes del viaje |
 | `SOLICITUD_ACEPTADA` | Pasajero | B6 Mi viaje | Refresca el viaje (ahora con patente y teléfono) |
 | `SOLICITUD_RECHAZADA` | Pasajero | B6 Mi viaje | Refresca el viaje |
+En la app, la notificación abre `MainActivity` con los extras `type` y `tripId` (`openFromPushIntent`). Si hay sesión, la app pasa al modo de la pantalla (conductor o pasajero) cuando el perfil lo permite y la abre arriba del inicio. Sin sesión, la push se ignora.
+
 Si el usuario no dio permiso de notificaciones (RNF08), no recibe la push, pero ve el estado actualizado al abrir la app (tarjeta del inicio y panel del conductor). La bandeja (§7.2) y el tipo `CALIFICAR_VIAJE` quedan fuera de esta entrega.
 
 ---
@@ -443,12 +479,12 @@ Si el usuario no dio permiso de notificaciones (RNF08), no recibe la push, pero 
 
 ---
 
-## 11. Puntos a definir en la revisión (A0)
+## 11. Decisiones cerradas en A0
 
-1. Franjas horarias de `Shift` (por ejemplo, `MANANA` antes de las 13, `TARDE` hasta las 18, `NOCHE` después).
-2. Lista real de sedes y salidas para `GET /campuses`.
-3. Política de contraseña y duración del JWT.
-4. Si activar la cuenta deja la sesión iniciada (§4.2) o lleva al login.
-5. Límite de resultados de `GET /trips` y si hace falta paginación.
-6. Push al cancelar un viaje (tipo `VIAJE_CANCELADO`).
-7. Página intermedia para los enlaces de los correos o App Links con dominio propio.
+1. **Franjas horarias de `Shift`:** intervalos semiabiertos `MANANA` (`[06:00, 13:00)`), `TARDE` (`[13:00, 18:00)`), `NOCHE` (`[18:00, 06:00)`), calculado desde `departureTime` (no viaja en `TripDto`).
+2. **Sedes y salidas (`GET /campuses`):** `MONSERRAT`, `BELGRANO` y `RECOLETA` con sus puntos de encuentro unificados en formato `"Salida …"` (§5.2).
+3. **Política de contraseña y JWT:** mínimo 8 caracteres con al menos 1 letra y 1 número; JWT HS256 de 30 días sin refresh token como simplificación del TP (en producción lo óptimo es access token corto de 15–30 min + refresh token rotativo y revocable en base de datos, ver §4.4).
+4. **Activación de cuenta:** `POST /auth/activate` devuelve `AuthResponse` y deja la sesión iniciada automáticamente.
+5. **Listado de viajes (`GET /trips`):** sin paginación; tope de 100 resultados en el refresco completo y sin tope con `updatedSince` (§5.1).
+6. **Push al cancelar un viaje:** fuera de alcance en esta entrega (se mantienen los 3 tipos de RF04; documentado en "Limitaciones conocidas" del README).
+7. **Enlaces de los correos:** página HTML intermedia del backend en `/api/v1/links/activate` y `/api/v1/links/reset-password` redirigiendo a `uniride://…`.

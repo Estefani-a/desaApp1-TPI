@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo/Isotipo of the guide (Figma 3093:3790): violet square with the lime route between two stops. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="40dp"
+    android:height="40dp"
+    android:viewportWidth="40"
+    android:viewportHeight="40">
+    <path
+        android:fillColor="#5B3DF5"
+        android:pathData="M28,0H12C5.37258,0 0,5.37258 0,12V28C0,34.6274 5.37258,40 12,40H28C34.6274,40 40,34.6274 40,28V12C40,5.37258 34.6274,0 28,0Z" />
+    <path
+        android:pathData="M12.5,27.5C12.5,20.5 27.5,23.5 27.5,14.5"
+        android:strokeWidth="3.6"
+        android:strokeColor="#C8F53A"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M12.5,31.3C14.5987,31.3 16.3,29.5987 16.3,27.5C16.3,25.4013 14.5987,23.7 12.5,23.7C10.4013,23.7 8.7,25.4013 8.7,27.5C8.7,29.5987 10.4013,31.3 12.5,31.3Z" />
+    <path
+        android:fillColor="#C8F53A"
+        android:pathData="M27.5,16.8C29.5987,16.8 31.3,15.0987 31.3,13C31.3,10.9013 29.5987,9.2 27.5,9.2C25.4013,9.2 23.7,10.9013 23.7,13C23.7,15.0987 25.4013,16.8 27.5,16.8Z" />
+</vector>
