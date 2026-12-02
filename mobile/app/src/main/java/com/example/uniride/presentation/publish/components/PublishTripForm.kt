@@ -101,6 +101,8 @@ fun PublishTripForm(
 
     val campusPoints = campuses.flatMap { campus -> campus.meetingPoints.map { CampusPoint(campus, it) } }
     val selectedPoint = campusPoints.firstOrNull { it.campus.code == form.campus && it.meetingPoint == form.meetingPoint }
+    // On the way to campus the campus is the destination and the neighborhood the origin.
+    val toCampus = form.direction == Direction.IDA
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(Dimens.SpaceL)) {
         Column {
@@ -119,7 +121,7 @@ fun PublishTripForm(
         }
 
         SelectorField(
-            label = stringResource(R.string.publish_campus),
+            label = stringResource(if (toCampus) R.string.publish_campus_ida else R.string.publish_campus),
             options = campusPoints,
             selected = selectedPoint,
             onSelected = { option ->
@@ -129,7 +131,9 @@ fun PublishTripForm(
                 }
             },
             optionLabel = { stringResource(R.string.publish_campus_option, it.campus.name, it.meetingPoint) },
-            placeholder = stringResource(R.string.publish_campus_placeholder),
+            placeholder = stringResource(
+                if (toCampus) R.string.publish_campus_placeholder_ida else R.string.publish_campus_placeholder,
+            ),
             error = errorOf(PublishField.CAMPUS) ?: errorOf(PublishField.MEETING_POINT),
             enabled = enabled,
             leadingIconRes = R.drawable.ic_map_pin,
@@ -139,7 +143,7 @@ fun PublishTripForm(
         LabeledTextField(
             value = form.neighborhood,
             onValueChange = { onAction(PublishTripAction.ChangeNeighborhood(it)) },
-            label = stringResource(R.string.publish_neighborhood),
+            label = stringResource(if (toCampus) R.string.publish_neighborhood_ida else R.string.publish_neighborhood),
             placeholder = stringResource(R.string.publish_neighborhood_placeholder),
             error = errorOf(PublishField.NEIGHBORHOOD),
             enabled = enabled,
@@ -151,7 +155,7 @@ fun PublishTripForm(
         LabeledTextField(
             value = form.reference,
             onValueChange = { onAction(PublishTripAction.ChangeReference(it)) },
-            label = stringResource(R.string.publish_reference),
+            label = stringResource(if (toCampus) R.string.publish_reference_ida else R.string.publish_reference),
             placeholder = stringResource(R.string.publish_reference_placeholder),
             enabled = enabled,
         )
